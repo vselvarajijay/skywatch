@@ -1,0 +1,49 @@
+name: publish to Hugging Face
+
+# Publishes the model card and the dataset card (with their banners and the data license) from hub/ to the
+# Hugging Face repos. Weights and data shards are not in git and are never touched here.
+# Authentication: Hugging Face Trusted Publishers (OIDC), no stored token. Each Hub repo has a trusted publisher
+# for repository vselvarajijay/skywatch, branch main, workflow publish-hub.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "hub/**"
+      - "LICENSE-DATA.txt"
+      - ".github/workflows/publish-hub.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: publish-hub
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write   # lets the job request an OIDC token to exchange with the Hub
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install the hf CLI
+        run: pip install "huggingface_hub>=1.19"
+      - name: Stage files
+        run: |
+          cp LICENSE-DATA.txt hub/model/
+          cp LICENSE-DATA.txt hub/dataset/
+      - name: Model card
+        env:
+          HF_OIDC_RESOURCE: vselvarajijay/skywatch-1
+        run: >
+          hf upload vselvarajijay/skywatch-1 hub/model . --repo-type model
+          --commit-message "Card from github.com/${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"
+      - name: Dataset card
+        env:
+          HF_OIDC_RESOURCE: datasets/vselvarajijay/skywatch-1-data
+        run: >
+          hf upload vselvarajijay/skywatch-1-data hub/dataset . --repo-type dataset
+          --commit-message "Card from github.com/${GITHUB_REPOSITORY}@${GITHUB_SHA::7}"

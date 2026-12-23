@@ -205,6 +205,7 @@ skywatch/            the package: model, data pipeline, inference API, Hub downl
 examples/            quickstart.py, evaluate.py, forecast_map.py, data_sea.yaml
 scripts/             download_data.py
 tests/               unit tests and an end-to-end run on the sample
+hub/                 the Hugging Face model and dataset cards, published by CI on every change
 ```
 
 ```bash
