@@ -1,0 +1,16 @@
+name: Setup or usage problem
+description: Something confusing or broken in installing, downloading or running Skywatch
+labels: [setup]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong
+      description: What you ran, what you expected and what you got (paste the full error).
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Environment
+      description: OS, Python version, torch version, CPU or GPU

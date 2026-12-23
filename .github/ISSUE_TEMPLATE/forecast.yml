@@ -1,0 +1,33 @@
+name: A forecast that goes wrong
+description: A flight, airport or moment where Skywatch-1's forecast or embedding looks wrong
+labels: [forecast]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for poking at the research preview. Reports like this are the most useful thing you can send.
+  - type: input
+    id: where
+    attributes:
+      label: Region and day
+      description: e.g. sea 2026-12-01, or your own airport if you prepared raw data
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: The aircraft (ICAO address or callsign), the time, what the model forecast and what really happened.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: How to reproduce
+      description: The command or code you ran. A plot from examples/forecast_map.py helps.
+      render: python
+  - type: input
+    id: revision
+    attributes:
+      label: Versions
+      description: skywatch version (python -c "import skywatch; print(skywatch.__version__)") and model revision if pinned

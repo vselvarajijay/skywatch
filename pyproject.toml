@@ -4,12 +4,18 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skywatch"
-version = "0.1.0"
-description = "Inference code and examples for Skywatch-1, a self-supervised (JEPA) model of terminal airspace."
+version = "0.1.0a1"
+description = "Research preview: inference code and examples for Skywatch-1, a self-supervised (JEPA) model of terminal airspace."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = [
     "torch>=2.4",
     "numpy>=1.26",
@@ -27,6 +33,7 @@ dev = ["pytest>=8"]
 [project.urls]
 Model = "https://huggingface.co/vselvarajijay/skywatch-1"
 Dataset = "https://huggingface.co/datasets/vselvarajijay/skywatch-1-data"
+Issues = "https://github.com/vselvarajijay/skywatch/issues"
 
 [tool.setuptools.packages.find]
 include = ["skywatch*"]

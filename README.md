@@ -1,15 +1,22 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img alt="skywatch: an open world model of the airspace around airports" src="docs/assets/banner-light.png" width="100%">
+    <img alt="skywatch, research preview: an open JEPA world model of the airspace around airports" src="docs/assets/banner-light.png" width="100%">
   </picture>
+</p>
+
+<p align="center">
+  <a href="#research-preview"><img src="docs/assets/badge-status.svg" alt="status: research preview" height="28"></a>
+  <a href="#research-preview"><img src="docs/assets/badge-use.svg" alt="use: not for flight operations" height="28"></a>
+  <a href="https://github.com/vselvarajijay/skywatch/issues/new/choose"><img src="docs/assets/badge-feedback.svg" alt="feedback: wanted" height="28"></a>
 </p>
 
 <p align="center">
   <a href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a> ·
   <a href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a> ·
   <a href="#quickstart">Quickstart</a> ·
-  <a href="#results">Results</a>
+  <a href="#results">Results</a> ·
+  <a href="#research-preview">Research preview</a>
 </p>
 
 Skywatch-1 is a self-supervised model of terminal airspace. It reads 15-minute windows of every aircraft within
@@ -25,7 +32,8 @@ The model has no airport names, runway layouts or procedures among its inputs, s
 has never seen. This repository has the code to download it, run it and score it on three such airports.
 For training details, see the [model card](https://huggingface.co/vselvarajijay/skywatch-1).
 
-> **Research preview.** Not for operational air traffic control, separation or flight safety decisions.
+> **Research preview.** Skywatch-1 is early and not finished. Weights, results and interfaces can change
+> without notice. It is not for flight, air traffic control or any safety use. [What that means](#research-preview).
 
 ## Quickstart
 
@@ -155,6 +163,37 @@ actually did:
 
 <p align="center"><img src="docs/assets/forecast_map.png" width="640" alt="Seattle traffic with 15-minute forecasts and actual paths"></p>
 
+## Research preview
+
+Early, open to poking, not finished.
+
+**Try it for**
+- forecasting flights at the held-out airports here (Seattle, Boston, Honolulu), or at your own airport with
+  raw ADS-B
+- testing it against your own baseline
+- exploring what the embeddings learned
+
+**Not ready for**
+- flight, air traffic control or any safety use
+- airports it has not been tested on, without checking its forecasts there first
+- code that needs stable weights or a stable API
+
+**Tell us about** ([open an issue](https://github.com/vselvarajijay/skywatch/issues/new/choose))
+- flights where the forecast goes wrong
+- what happens at an airport it has never seen
+- anything confusing in the setup
+
+Weights, results and interfaces can change without notice during the preview. To keep your results
+reproducible, pin the weights and data to a revision of the Hugging Face repos:
+
+```python
+model = sw.load(hub.download_model(revision="<commit>"))
+region_dir = hub.download_data("sea", "2026-12-01", revision="<commit>")
+```
+
+The commit ids are on each repo's *Files and versions* tab. Official held-out motion scoring for this
+checkpoint is still in progress; the model card will be updated when it is done.
+
 ## Repository
 
 ```
@@ -183,7 +222,7 @@ pytest -q
 
 ## License
 
-Code: [Apache-2.0](LICENSE). Model weights: research preview, see the
+Code: [Apache-2.0](LICENSE). Model weights: research-preview license, see the
 [model card](https://huggingface.co/vselvarajijay/skywatch-1). Data: derived from [adsb.lol](https://adsb.lol)
 under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with weather from the Iowa Environmental
 Mesonet; see [LICENSE-DATA.txt](LICENSE-DATA.txt).
