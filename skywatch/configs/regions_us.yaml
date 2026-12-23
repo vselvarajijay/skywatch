@@ -1,0 +1,193 @@
+# One region per hub's 60 nm circle, centred on the hub; file_prefix names its raw files. geoid_ft null: estimated from each day's own data.
+atl:
+  enabled: true
+  airports: [KATL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KATL
+dfw:
+  enabled: true
+  airports: [KDFW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KDFW
+ord:
+  enabled: true
+  airports: [KORD]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KORD
+den:
+  enabled: true
+  airports: [KDEN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KDEN
+lax:
+  enabled: true
+  airports: [KLAX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KLAX
+jfk:
+  enabled: true
+  airports: [KJFK, KLGA, KEWR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KJFK
+mco:
+  enabled: true
+  airports: [KMCO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KMCO
+las:
+  enabled: true
+  airports: [KLAS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KLAS
+mia:
+  enabled: true
+  airports: [KMIA, KFLL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KMIA
+clt:
+  enabled: true
+  airports: [KCLT]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCLT
+sea:
+  enabled: true
+  airports: [KSEA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KSEA
+phx:
+  enabled: true
+  airports: [KPHX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KPHX
+iah:
+  enabled: true
+  airports: [KIAH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KIAH
+bos:
+  enabled: true
+  airports: [KBOS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KBOS
+msp:
+  enabled: true
+  airports: [KMSP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KMSP
+dtw:
+  enabled: true
+  airports: [KDTW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Detroit
+  geoid_ft: null
+  file_prefix: KDTW
+phl:
+  enabled: true
+  airports: [KPHL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KPHL
+slc:
+  enabled: true
+  airports: [KSLC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KSLC
+san:
+  enabled: true
+  airports: [KSAN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KSAN
+bna:
+  enabled: true
+  airports: [KBNA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KBNA
+iad:
+  enabled: true
+  airports: [KIAD, KDCA, KBWI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KIAD
+tpa:
+  enabled: true
+  airports: [KTPA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KTPA
+aus:
+  enabled: true
+  airports: [KAUS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KAUS
+hnl:
+  enabled: true
+  airports: [PHNL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Pacific/Honolulu
+  geoid_ft: null
+  file_prefix: PHNL

@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skywatch"
+version = "0.1.0"
+description = "Inference code and examples for Skywatch-1, a self-supervised (JEPA) model of terminal airspace."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+dependencies = [
+    "torch>=2.4",
+    "numpy>=1.26",
+    "polars>=1.0",
+    "pyyaml>=6",
+    "holidays>=0.50",
+    "safetensors>=0.4",
+    "huggingface_hub>=0.24",
+]
+
+[project.optional-dependencies]
+plot = ["matplotlib>=3.8"]
+dev = ["pytest>=8"]
+
+[project.urls]
+Model = "https://huggingface.co/vselvarajijay/skywatch-1"
+Dataset = "https://huggingface.co/datasets/vselvarajijay/skywatch-1-data"
+
+[tool.setuptools.packages.find]
+include = ["skywatch*"]
+
+[tool.setuptools.package-data]
+skywatch = ["configs/*.yaml"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

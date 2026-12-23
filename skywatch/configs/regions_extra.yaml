@@ -1,0 +1,1498 @@
+# Regions beyond regions_us.yaml that the released model was trained on: large airports outside the US
+# and small US fields, one 60 nm circle per airport.
+r2_eham:
+  enabled: true
+  airports: [EHAM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Amsterdam
+  geoid_ft: null
+  file_prefix: EHAM
+r2_lszh:
+  enabled: true
+  airports: [LSZH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Zurich
+  geoid_ft: null
+  file_prefix: LSZH
+r2_eddf:
+  enabled: true
+  airports: [EDDF]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Berlin
+  geoid_ft: null
+  file_prefix: EDDF
+r2_lfpg:
+  enabled: true
+  airports: [LFPG]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Paris
+  geoid_ft: null
+  file_prefix: LFPG
+r2_eddm:
+  enabled: true
+  airports: [EDDM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Berlin
+  geoid_ft: null
+  file_prefix: EDDM
+r2_eidw:
+  enabled: true
+  airports: [EIDW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Dublin
+  geoid_ft: null
+  file_prefix: EIDW
+r2_egcc:
+  enabled: true
+  airports: [EGCC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/London
+  geoid_ft: null
+  file_prefix: EGCC
+r2_ebbr:
+  enabled: true
+  airports: [EBBR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Brussels
+  geoid_ft: null
+  file_prefix: EBBR
+r2_ekch:
+  enabled: true
+  airports: [EKCH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Copenhagen
+  geoid_ft: null
+  file_prefix: EKCH
+r2_loww:
+  enabled: true
+  airports: [LOWW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Vienna
+  geoid_ft: null
+  file_prefix: LOWW
+r2_eddb:
+  enabled: true
+  airports: [EDDB]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Berlin
+  geoid_ft: null
+  file_prefix: EDDB
+r2_lsgg:
+  enabled: true
+  airports: [LSGG]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Zurich
+  geoid_ft: null
+  file_prefix: LSGG
+r2_essa:
+  enabled: true
+  airports: [ESSA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Stockholm
+  geoid_ft: null
+  file_prefix: ESSA
+r2_engm:
+  enabled: true
+  airports: [ENGM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Oslo
+  geoid_ft: null
+  file_prefix: ENGM
+r2_efhk:
+  enabled: true
+  airports: [EFHK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Helsinki
+  geoid_ft: null
+  file_prefix: EFHK
+r2_lemd:
+  enabled: true
+  airports: [LEMD]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Madrid
+  geoid_ft: null
+  file_prefix: LEMD
+r2_lebl:
+  enabled: true
+  airports: [LEBL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Madrid
+  geoid_ft: null
+  file_prefix: LEBL
+r2_cyyz:
+  enabled: true
+  airports: [CYYZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Toronto
+  geoid_ft: null
+  file_prefix: CYYZ
+r2_cyul:
+  enabled: true
+  airports: [CYUL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Toronto
+  geoid_ft: null
+  file_prefix: CYUL
+r2_yssy:
+  enabled: true
+  airports: [YSSY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Australia/Sydney
+  geoid_ft: null
+  file_prefix: YSSY
+r2_ybbn:
+  enabled: true
+  airports: [YBBN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Australia/Brisbane
+  geoid_ft: null
+  file_prefix: YBBN
+r2_ypph:
+  enabled: true
+  airports: [YPPH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Australia/Perth
+  geoid_ft: null
+  file_prefix: YPPH
+r2_nzaa:
+  enabled: true
+  airports: [NZAA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Pacific/Auckland
+  geoid_ft: null
+  file_prefix: NZAA
+r2_rjtt:
+  enabled: true
+  airports: [RJTT]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Tokyo
+  geoid_ft: null
+  file_prefix: RJTT
+r2_rjaa:
+  enabled: true
+  airports: [RJAA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Tokyo
+  geoid_ft: null
+  file_prefix: RJAA
+r2_rjbb:
+  enabled: true
+  airports: [RJBB]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Tokyo
+  geoid_ft: null
+  file_prefix: RJBB
+r2_lirf:
+  enabled: true
+  airports: [LIRF]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Rome
+  geoid_ft: null
+  file_prefix: LIRF
+r2_limc:
+  enabled: true
+  airports: [LIMC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Rome
+  geoid_ft: null
+  file_prefix: LIMC
+r2_epwa:
+  enabled: true
+  airports: [EPWA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Warsaw
+  geoid_ft: null
+  file_prefix: EPWA
+r2_lkpr:
+  enabled: true
+  airports: [LKPR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Prague
+  geoid_ft: null
+  file_prefix: LKPR
+r2_lhbp:
+  enabled: true
+  airports: [LHBP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Budapest
+  geoid_ft: null
+  file_prefix: LHBP
+r2_lgav:
+  enabled: true
+  airports: [LGAV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Athens
+  geoid_ft: null
+  file_prefix: LGAV
+r2_wsss:
+  enabled: true
+  airports: [WSSS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Singapore
+  geoid_ft: null
+  file_prefix: WSSS
+r2_vhhh:
+  enabled: true
+  airports: [VHHH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Hong_Kong
+  geoid_ft: null
+  file_prefix: VHHH
+r2_rksi:
+  enabled: true
+  airports: [RKSI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Seoul
+  geoid_ft: null
+  file_prefix: RKSI
+r2_rctp:
+  enabled: true
+  airports: [RCTP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Taipei
+  geoid_ft: null
+  file_prefix: RCTP
+r2_vtbs:
+  enabled: true
+  airports: [VTBS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Bangkok
+  geoid_ft: null
+  file_prefix: VTBS
+r2_wmkk:
+  enabled: true
+  airports: [WMKK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Asia/Kuala_Lumpur
+  geoid_ft: null
+  file_prefix: WMKK
+r2_ltfm:
+  enabled: true
+  airports: [LTFM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Europe/Istanbul
+  geoid_ft: null
+  file_prefix: LTFM
+r2_mmmx:
+  enabled: true
+  airports: [MMMX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Mexico_City
+  geoid_ft: null
+  file_prefix: MMMX
+r2_skbo:
+  enabled: true
+  airports: [SKBO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Bogota
+  geoid_ft: null
+  file_prefix: SKBO
+r2_scel:
+  enabled: true
+  airports: [SCEL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Santiago
+  geoid_ft: null
+  file_prefix: SCEL
+r2_faor:
+  enabled: true
+  airports: [FAOR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: Africa/Johannesburg
+  geoid_ft: null
+  file_prefix: FAOR
+r2_khaf:
+  enabled: true
+  airports: [KHAF]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KHAF
+r2_kwvi:
+  enabled: true
+  airports: [KWVI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KWVI
+r2_e16:
+  enabled: true
+  airports: [E16]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: E16
+r2_o69:
+  enabled: true
+  airports: [O69]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: O69
+r2_kccb:
+  enabled: true
+  airports: [KCCB]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KCCB
+r2_kf70:
+  enabled: true
+  airports: [KF70]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KF70
+r2_kajo:
+  enabled: true
+  airports: [KAJO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KAJO
+r2_klmo:
+  enabled: true
+  airports: [KLMO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KLMO
+r2_kbdu:
+  enabled: true
+  airports: [KBDU]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KBDU
+r2_keik:
+  enabled: true
+  airports: [KEIK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KEIK
+r2_kcgz:
+  enabled: true
+  airports: [KCGZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KCGZ
+r2_kavq:
+  enabled: true
+  airports: [KAVQ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KAVQ
+r2_kbxk:
+  enabled: true
+  airports: [KBXK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KBXK
+r2_kt41:
+  enabled: true
+  airports: [KT41]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KT41
+r2_klvj:
+  enabled: true
+  airports: [KLVJ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KLVJ
+r2_klnc:
+  enabled: true
+  airports: [KLNC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KLNC
+r2_kffc:
+  enabled: true
+  airports: [KFFC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KFFC
+r2_kcco:
+  enabled: true
+  airports: [KCCO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCCO
+r2_kded:
+  enabled: true
+  airports: [KDED]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KDED
+r2_kzph:
+  enabled: true
+  airports: [KZPH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KZPH
+r2_kvdf:
+  enabled: true
+  airports: [KVDF]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KVDF
+r2_klna:
+  enabled: true
+  airports: [KLNA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KLNA
+r2_kvay:
+  enabled: true
+  airports: [KVAY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KVAY
+r2_klom:
+  enabled: true
+  airports: [KLOM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KLOM
+r2_kgai:
+  enabled: true
+  airports: [KGAI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KGAI
+r2_khwy:
+  enabled: true
+  airports: [KHWY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KHWY
+r2_khwv:
+  enabled: true
+  airports: [KHWV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KHWV
+r2_keqy:
+  enabled: true
+  airports: [KEQY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KEQY
+r2_06c:
+  enabled: true
+  airports: [06C]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: 06C
+r2_k21d:
+  enabled: true
+  airports: [K21D]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: K21D
+r2_ksvr:
+  enabled: true
+  airports: [KSVR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KSVR
+r2_klwc:
+  enabled: true
+  airports: [KLWC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KLWC
+r2_kgph:
+  enabled: true
+  airports: [KGPH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KGPH
+r2_khao:
+  enabled: true
+  airports: [KHAO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KHAO
+r2_kuza:
+  enabled: true
+  airports: [KUZA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KUZA
+r2_kbvu:
+  enabled: true
+  airports: [KBVU]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KBVU
+r2_konz:
+  enabled: true
+  airports: [KONZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Detroit
+  geoid_ft: null
+  file_prefix: KONZ
+r2_ktvy:
+  enabled: true
+  airports: [KTVY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KTVY
+r2_kipj:
+  enabled: true
+  airports: [KIPJ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KIPJ
+r2_klxt:
+  enabled: true
+  airports: [KLXT]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KLXT
+r2_klpr:
+  enabled: true
+  airports: [KLPR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KLPR
+r2_klvn:
+  enabled: true
+  airports: [KLVN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KLVN
+r2_kcgs:
+  enabled: true
+  airports: [KCGS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCGS
+r2_kcvc:
+  enabled: true
+  airports: [KCVC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCVC
+r2_kmqs:
+  enabled: true
+  airports: [KMQS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KMQS
+r2_ksgs:
+  enabled: true
+  airports: [KSGS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KSGS
+r2_kakh:
+  enabled: true
+  airports: [KAKH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KAKH
+r2_w29:
+  enabled: true
+  airports: [W29]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: W29
+r2_kskx:
+  enabled: true
+  airports: [KSKX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KSKX
+r2_ktyq:
+  enabled: true
+  airports: [KTYQ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Indiana/Indianapolis
+  geoid_ft: null
+  file_prefix: KTYQ
+r2_ksbm:
+  enabled: true
+  airports: [KSBM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KSBM
+r2_kmdq:
+  enabled: true
+  airports: [KMDQ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KMDQ
+r2_kxnx:
+  enabled: true
+  airports: [KXNX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KXNX
+r2_krce:
+  enabled: true
+  airports: [KRCE]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KRCE
+r2_kcxw:
+  enabled: true
+  airports: [KCXW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KCXW
+r2_kikv:
+  enabled: true
+  airports: [KIKV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KIKV
+r2_kekx:
+  enabled: true
+  airports: [KEKX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KEKX
+r2_kcvo:
+  enabled: true
+  airports: [KCVO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KCVO
+r2_kszt:
+  enabled: true
+  airports: [KSZT]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KSZT
+r2_khrf:
+  enabled: true
+  airports: [KHRF]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KHRF
+r2_kreg:
+  enabled: true
+  airports: [KREG]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KREG
+r2_kmpv:
+  enabled: true
+  airports: [KMPV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KMPV
+r2_kmbo:
+  enabled: true
+  airports: [KMBO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KMBO
+r2_kmle:
+  enabled: true
+  airports: [KMLE]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KMLE
+r2_paws:
+  enabled: true
+  airports: [PAWS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Anchorage
+  geoid_ft: null
+  file_prefix: PAWS
+r2_khmp:
+  enabled: true
+  airports: [KHMP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KHMP
+r2_ka39:
+  enabled: true
+  airports: [KA39]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KA39
+r2_ki69:
+  enabled: true
+  airports: [KI69]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KI69
+r2_krts:
+  enabled: true
+  airports: [KRTS]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KRTS
+r2_kewk:
+  enabled: true
+  airports: [KEWK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KEWK
+r2_kvpz:
+  enabled: true
+  airports: [KVPZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KVPZ
+r2_krac:
+  enabled: true
+  airports: [KRAC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KRAC
+r2_keky:
+  enabled: true
+  airports: [KEKY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KEKY
+r2_krmn:
+  enabled: true
+  airports: [KRMN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KRMN
+r2_kamw:
+  enabled: true
+  airports: [KAMW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KAMW
+r2_ksyi:
+  enabled: true
+  airports: [KSYI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KSYI
+r2_keul:
+  enabled: true
+  airports: [KEUL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Boise
+  geoid_ft: null
+  file_prefix: KEUL
+r2_k27k:
+  enabled: true
+  airports: [K27K]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: K27K
+r2_kmmv:
+  enabled: true
+  airports: [KMMV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KMMV
+r2_kgok:
+  enabled: true
+  airports: [KGOK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KGOK
+r2_kmgj:
+  enabled: true
+  airports: [KMGJ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KMGJ
+r2_khzr:
+  enabled: true
+  airports: [KHZR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KHZR
+r2_klqk:
+  enabled: true
+  airports: [KLQK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KLQK
+r2_ksuz:
+  enabled: true
+  airports: [KSUZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KSUZ
+r2_k33n:
+  enabled: true
+  airports: [K33N]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: K33N
+r2_kclw:
+  enabled: true
+  airports: [KCLW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCLW
+r2_kmev:
+  enabled: true
+  airports: [KMEV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KMEV
+r2_krnh:
+  enabled: true
+  airports: [KRNH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KRNH
+r2_kfci:
+  enabled: true
+  airports: [KFCI]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KFCI
+r2_kgcm:
+  enabled: true
+  airports: [KGCM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KGCM
+r2_khfy:
+  enabled: true
+  airports: [KHFY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Indiana/Indianapolis
+  geoid_ft: null
+  file_prefix: KHFY
+r2_kiow:
+  enabled: true
+  airports: [KIOW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KIOW
+r2_kozw:
+  enabled: true
+  airports: [KOZW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Detroit
+  geoid_ft: null
+  file_prefix: KOZW
+r2_kman:
+  enabled: true
+  airports: [KMAN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Boise
+  geoid_ft: null
+  file_prefix: KMAN
+r2_km54:
+  enabled: true
+  airports: [KM54]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KM54
+r2_keet:
+  enabled: true
+  airports: [KEET]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KEET
+r2_kceu:
+  enabled: true
+  airports: [KCEU]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCEU
+r2_kjwy:
+  enabled: true
+  airports: [KJWY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KJWY
+r2_kptw:
+  enabled: true
+  airports: [KPTW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KPTW
+r2_kgxy:
+  enabled: true
+  airports: [KGXY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KGXY
+r2_klgu:
+  enabled: true
+  airports: [KLGU]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KLGU
+r2_kdkb:
+  enabled: true
+  airports: [KDKB]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KDKB
+r2_ksvh:
+  enabled: true
+  airports: [KSVH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KSVH
+r2_kcxp:
+  enabled: true
+  airports: [KCXP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: KCXP
+r2_kbdh:
+  enabled: true
+  airports: [KBDH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KBDH
+r2_kcpk:
+  enabled: true
+  airports: [KCPK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCPK
+r2_khsd:
+  enabled: true
+  airports: [KHSD]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KHSD
+r2_kgez:
+  enabled: true
+  airports: [KGEZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Indiana/Indianapolis
+  geoid_ft: null
+  file_prefix: KGEZ
+r2_ketb:
+  enabled: true
+  airports: [KETB]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KETB
+r2_ktew:
+  enabled: true
+  airports: [KTEW]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Detroit
+  geoid_ft: null
+  file_prefix: KTEW
+r2_klro:
+  enabled: true
+  airports: [KLRO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KLRO
+r2_kdkx:
+  enabled: true
+  airports: [KDKX]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KDKX
+r2_kaxh:
+  enabled: true
+  airports: [KAXH]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KAXH
+r2_kpcm:
+  enabled: true
+  airports: [KPCM]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KPCM
+r2_koqn:
+  enabled: true
+  airports: [KOQN]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KOQN
+r2_ksmq:
+  enabled: true
+  airports: [KSMQ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KSMQ
+r2_kdro:
+  enabled: true
+  airports: [KDRO]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KDRO
+r2_kcdc:
+  enabled: true
+  airports: [KCDC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KCDC
+r2_khii:
+  enabled: true
+  airports: [KHII]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KHII
+r2_ktta:
+  enabled: true
+  airports: [KTTA]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KTTA
+r2_kvpc:
+  enabled: true
+  airports: [KVPC]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KVPC
+r2_kc09:
+  enabled: true
+  airports: [KC09]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KC09
+r2_kokv:
+  enabled: true
+  airports: [KOKV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KOKV
+r2_kfyg:
+  enabled: true
+  airports: [KFYG]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KFYG
+r2_kryv:
+  enabled: true
+  airports: [KRYV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KRYV
+r2_keye:
+  enabled: true
+  airports: [KEYE]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Indiana/Indianapolis
+  geoid_ft: null
+  file_prefix: KEYE
+r2_s12:
+  enabled: true
+  airports: [S12]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: null
+  file_prefix: S12
+r2_kdyl:
+  enabled: true
+  airports: [KDYL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KDYL
+r2_kank:
+  enabled: true
+  airports: [KANK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KANK
+r2_khcr:
+  enabled: true
+  airports: [KHCR]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KHCR
+r2_kbuy:
+  enabled: true
+  airports: [KBUY]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KBUY
+r2_kctj:
+  enabled: true
+  airports: [KCTJ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KCTJ
+r2_kofp:
+  enabled: true
+  airports: [KOFP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KOFP
+r2_2w6:
+  enabled: true
+  airports: [2W6]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: 2W6
+r2_krpj:
+  enabled: true
+  airports: [KRPJ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KRPJ
+r2_kbuu:
+  enabled: true
+  airports: [KBUU]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Chicago
+  geoid_ft: null
+  file_prefix: KBUU
+r2_kump:
+  enabled: true
+  airports: [KUMP]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Indiana/Indianapolis
+  geoid_ft: null
+  file_prefix: KUMP
+r2_kx21:
+  enabled: true
+  airports: [KX21]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KX21
+r2_kspk:
+  enabled: true
+  airports: [KSPK]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KSPK
+r2_klxv:
+  enabled: true
+  airports: [KLXV]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Denver
+  geoid_ft: null
+  file_prefix: KLXV
+r2_kdlz:
+  enabled: true
+  airports: [KDLZ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KDLZ
+r2_kp08:
+  enabled: true
+  airports: [KP08]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/Phoenix
+  geoid_ft: null
+  file_prefix: KP08
+r2_kruq:
+  enabled: true
+  airports: [KRUQ]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KRUQ
+r2_kgvl:
+  enabled: true
+  airports: [KGVL]
+  radius_nm: 60.0
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: null
+  file_prefix: KGVL

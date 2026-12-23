@@ -1,0 +1,18 @@
+# A region is a list of airports plus a bounding box. The first airport is the coordinate origin.
+bay_area:
+  enabled: true
+  airports: [KSFO, KOAK, KSJC]
+  bbox: {lat: [36.8, 38.6], lon: [-123.3, -121.2]}
+  max_alt_ft: 18000
+  timezone: America/Los_Angeles
+  geoid_ft: 106        # add to GPS height above the ellipsoid to get height above sea level
+  file_prefix: KSFO    # the backfill names its files after the airport it was centred on
+
+new_york:
+  enabled: false
+  airports: [KJFK, KLGA, KEWR]
+  bbox: {lat: [39.7, 41.6], lon: [-75.1, -72.6]}
+  max_alt_ft: 18000
+  timezone: America/New_York
+  geoid_ft: 107
+  file_prefix: KJFK

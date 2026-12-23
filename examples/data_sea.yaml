@@ -1,0 +1,34 @@
+# A data config for `python -m skywatch.preprocess`: one region, with the settings the released model was
+# trained with. Relative paths are read from the folder you run the command in.
+#
+# raw_dir holds one file per airport and day, <file_prefix>_<YYYY-MM-DD>_adsb.csv.gz (adsb.lol columns:
+# time_utc, hex, type, flight, lat, lon, alt_baro_ft, on_ground, gs_kt, track_deg, vrate_fpm, alt_geom_ft, ...)
+# and <ICAO>_*_metar.json for every airport of the region. `python scripts/download_data.py --raw` fetches
+# three Seattle days in this layout. Only days inside the split are built.
+region: sea                      # skywatch/configs/regions_us.yaml
+raw_dir: data/raw/sea
+out_dir: data/prepared/sea       # shards/<day>/ and stats.json (the released normalisation) are written here
+clean:
+  max_gs_kt: 650
+  max_vrate_fpm: 8000
+  jump_slack_m: 500
+  max_gap_s: 120
+  ground_radius_nm: 2.0
+  drop_non_icao: true
+window:
+  step_s: 10
+  length_s: 900
+  stride_s: 300
+  min_steps: 4
+  parked_m: 60
+  drop_parked: true
+  max_aircraft: null
+sample:
+  context: 8
+  horizons: 4
+  train_stride_s: 300
+  eval_stride_s: 900
+split:                           # in time order, not overlapping; nothing is trained here
+  train: [2026-11-30, 2026-11-30]
+  val: [2026-12-01, 2026-12-01]
+  test: [2026-12-02, 2026-12-02]
