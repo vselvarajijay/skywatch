@@ -86,3 +86,7 @@ if you publicly use a database adapted from it, attribute adsb.lol and share it 
 Contains information from adsb.lol, which is made available under the ODbL 1.0. METAR observations courtesy of
 the Iowa Environmental Mesonet, Iowa State University. ADS-B messages are broadcast publicly. The data keeps the
 aircraft addresses and callsigns as published by the source. See `LICENSE-DATA.txt`.
+
+---
+
+<sub>This card is published from [`hub/dataset/README.md`](https://github.com/vselvarajijay/skywatch/blob/main/hub/dataset/README.md) on GitHub; edit it there.</sub>

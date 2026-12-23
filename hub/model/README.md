@@ -254,3 +254,7 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
   url    = {https://huggingface.co/vselvarajijay/skywatch-1}
 }
 ```
+
+---
+
+<sub>This card is published from [`hub/model/README.md`](https://github.com/vselvarajijay/skywatch/blob/main/hub/model/README.md) on GitHub; edit it there.</sub>
