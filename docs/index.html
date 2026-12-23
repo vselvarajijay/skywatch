@@ -1,0 +1,650 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Skywatch-1: the data, the encoder and how it was trained</title>
+<meta name="description" content="Skywatch-1 is a research-preview JEPA world model of the airspace around airports. How it was trained: the ADS-B and weather data, the encoder design and the training objective.">
+<meta property="og:title" content="Skywatch-1: the data, the encoder and how it was trained">
+<meta property="og:description" content="A research-preview JEPA world model of terminal airspace, trained on 209 regions and tested at airports it never saw.">
+<meta property="og:image" content="https://vselvarajijay.github.io/skywatch/assets/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#11131c;--panel:#171a25;--panel2:#1d2130;--line:#2a2f40;--ink:#f3f4f9;--soft:#a2a8bc;
+  --hot:#ff8acb;--hotink:#ff8acb;--track:rgba(243,244,249,.16);
+  color-scheme:dark;
+}
+@media (prefers-color-scheme:light){:root{
+  --bg:#ffffff;--panel:#f6f7fb;--panel2:#eef0f7;--line:#e1e4ee;--ink:#11131c;--soft:#596077;
+  --hot:#ff8acb;--hotink:#c42a7e;--track:rgba(17,19,28,.14);color-scheme:light;
+}}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:70px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--hotink);text-underline-offset:3px}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.1;margin:0 0 .5em;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.4vw,58px);font-weight:700}
+h2{font-size:clamp(28px,3.6vw,40px);font-weight:600}
+h3{font-size:20px;font-weight:600;line-height:1.25}
+p{margin:0 0 1em}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:.88em}
+code{background:var(--panel2);padding:.1em .35em;border-radius:4px;overflow-wrap:anywhere}
+.wrap{max-width:1160px;margin:0 auto;padding:0 22px}
+.soft{color:var(--soft)}
+.kicker{font-family:"JetBrains Mono",monospace;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--hotink);margin-bottom:12px;display:block}
+.lede{font-size:clamp(17px,1.6vw,19px);color:var(--soft);max-width:70ch}
+.lede b{color:var(--ink);font-weight:600}
+
+/* top bar */
+.bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+.bar .wrap{display:flex;align-items:center;gap:18px;height:58px}
+.brand{font-family:"Space Grotesk";font-weight:700;font-size:21px;color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.pill{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--hotink);border:1px dashed var(--hot);border-radius:99px;padding:2px 9px;white-space:nowrap}
+.bar nav{margin-left:auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
+.bar nav a{color:var(--soft);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.bar nav a:hover,.bar nav a.on{color:var(--ink);background:var(--panel2)}
+@media(max-width:720px){.bar .pill{display:none}}
+
+/* hero */
+.hero{padding-top:34px;padding-bottom:10px}
+.hero picture img{display:block;width:100%;height:auto;border-radius:14px;border:1px solid var(--line)}
+.hero-text{padding:34px 0 8px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:40px;align-items:end}
+@media(max-width:860px){.hero-text{grid-template-columns:minmax(0,1fr);gap:20px}}
+.btns{display:flex;flex-wrap:wrap;gap:10px}
+.btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);color:var(--ink);text-decoration:none;font-weight:500;font-size:15px;background:var(--panel)}
+.btn:hover{border-color:var(--hot)}
+.btn.primary{background:var(--hot);border-color:var(--hot);color:#11131c}
+.notice{margin-top:26px;border:1px dashed var(--hot);border-radius:12px;padding:14px 18px;font-size:15px;color:var(--soft)}
+.notice b{color:var(--ink)}
+
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr));gap:12px;margin:30px 0 0}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.stat b{display:block;font-family:"Space Grotesk";font-size:32px;font-weight:600;line-height:1.1;letter-spacing:-.02em}
+.stat span{font-size:14px;color:var(--soft)}
+
+section{padding:76px 0 20px}
+section.alt{background:var(--panel);border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding-bottom:70px;margin-top:56px}
+.sec-head{max-width:76ch;margin-bottom:34px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:16px}
+.grid3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px}
+section.alt .card{background:var(--bg)}
+.card p:last-child{margin-bottom:0}
+.card .tag{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--soft);text-transform:uppercase;letter-spacing:.06em}
+.why{border-left:2px solid var(--hot);padding-left:12px;margin-top:12px;font-size:15px;color:var(--soft)}
+figure{margin:0}
+figcaption{color:var(--soft);font-size:14px;margin-top:12px;max-width:85ch}
+.fig{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:22px;margin:26px 0}
+section.alt .fig{background:var(--bg)}
+svg{display:block;max-width:100%;height:auto}
+svg text{font-family:Inter,sans-serif;fill:currentColor}
+svg .mono{font-family:"JetBrains Mono",monospace}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;font-size:13px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
+td.n,th.n{text-align:right;white-space:nowrap}
+.good{color:var(--hotink);font-weight:600}
+ul.tight{padding-left:1.15em;margin:.3em 0 0}ul.tight li{margin:.35em 0}
+dl.defs{display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:10px 22px;margin:0}
+dl.defs dt{font-weight:600}dl.defs dd{margin:0;color:var(--soft)}
+@media(max-width:600px){dl.defs{grid-template-columns:minmax(0,1fr)}dl.defs dd{margin-bottom:8px}}
+
+/* steps */
+.steps{display:grid;gap:12px;margin-top:26px}
+.step{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr);gap:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
+@media(max-width:720px){.step{grid-template-columns:minmax(0,1fr);gap:8px}}
+.step .num{font-family:"JetBrains Mono",monospace;color:var(--hotink);font-size:13px}
+.step h3{margin:4px 0 4px}.step .sz{font-size:13px;color:var(--soft)}
+.step p{margin:0 0 .6em}.step p:last-child{margin:0}
+
+/* bars */
+.pbars{display:grid;gap:10px;margin-top:6px}
+.pbar{display:grid;grid-template-columns:minmax(0,210px) minmax(0,1fr) 64px;gap:12px;align-items:center;font-size:14px}
+.pbar i{display:block;height:12px;border-radius:3px;background:var(--soft);opacity:.55}
+.pbar.h i{background:var(--hot);opacity:1}
+.pbar span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+@media(max-width:560px){.pbar{grid-template-columns:minmax(0,1fr) 56px}.pbar i{grid-column:1/-1;order:3}}
+
+/* masking demo */
+.demo{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:26px;align-items:start}
+@media(max-width:860px){.demo{grid-template-columns:minmax(0,1fr)}}
+#sky{background:var(--bg);border:1px solid var(--line);border-radius:12px;width:100%;color:var(--ink)}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--hot);color:#11131c;border-color:var(--hot)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+label.range{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}
+input[type=range]{width:220px;accent-color:var(--hot);min-height:44px}
+
+/* timeline */
+.chrono{display:grid;gap:0;margin-top:10px;position:relative}
+.chrono .ev{display:grid;grid-template-columns:22px minmax(0,1fr);gap:16px;padding-bottom:22px;position:relative}
+.chrono .ev::before{content:"";position:absolute;left:10px;top:20px;bottom:0;width:2px;background:var(--line)}
+.chrono .ev:last-child::before{display:none}
+.chrono .dot{width:22px;height:22px;border-radius:50%;border:2px solid var(--soft);background:var(--bg);margin-top:2px}
+.chrono .ev.hot .dot{border-color:var(--hot);background:var(--hot)}
+.chrono h3{margin:0 0 4px;font-size:18px}
+.chrono p{margin:0;color:var(--soft);font-size:15px}
+
+pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:13.5px;line-height:1.55}
+pre code{background:none;padding:0}
+footer{border-top:1px solid var(--line);margin-top:80px;padding:34px 0 60px;font-size:14px;color:var(--soft)}
+footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:26px}
+footer h3{font-size:15px;color:var(--ink)}
+</style>
+</head>
+<body>
+
+<div class="bar"><div class="wrap">
+  <a class="brand" href="#top">skywatch</a><span class="pill">research preview</span>
+  <nav aria-label="Sections">
+    <a href="#data">Data</a><a href="#encoder">Encoder</a><a href="#training">Training</a><a href="#results">Results</a><a href="#use">Use it</a>
+  </nav>
+</div></div>
+
+<main id="top">
+<div class="wrap hero">
+  <picture>
+    <source media="(prefers-color-scheme: light)" srcset="assets/banner-light.png">
+    <img src="assets/banner-dark.png" width="2560" height="640" alt="skywatch, research preview: an open world model of the airspace around airports">
+  </picture>
+  <div class="hero-text">
+    <div>
+      <span class="kicker">Skywatch-1 · how it was built</span>
+      <h1>A world model of the airspace around airports</h1>
+      <p class="lede">Skywatch-1 reads the last two hours of traffic around an airport, plus the latest weather, and forecasts where each aircraft will be 1 to 15 minutes ahead. It learned from <b>raw ADS-B tracks and METAR reports alone</b>, with no labels, and its inputs never say which airport it is looking at. This page covers <b>the data</b>, <b>the encoder</b> and <b>how it was trained</b>.</p>
+    </div>
+    <div class="btns">
+      <a class="btn primary" href="https://github.com/vselvarajijay/skywatch">Code on GitHub</a>
+      <a class="btn" href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a>
+      <a class="btn" href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>47.2 M</b><span>parameters: 31.6 M trained, plus a 15.6 M EMA target</span></div>
+    <div class="stat"><b>209</b><span>training regions, each a 60 nm circle below 18,000 ft</span></div>
+    <div class="stat"><b>5,898</b><span>airport-days of traffic, about 1.5 M training samples</span></div>
+    <div class="stat"><b>0</b><span>airport names, runway layouts or procedures in the inputs</span></div>
+    <div class="stat"><b>3</b><span>airports held out entirely: Seattle, Boston and Honolulu</span></div>
+  </div>
+  <p class="notice"><b>Research preview.</b> This is an early checkpoint. It is not for flight, air traffic control or any safety use, and weights, results and interfaces can change without notice.</p>
+</div>
+
+<!-- ================= DATA ================= -->
+<section id="data"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">01 · The data</span>
+    <h2>Two years of open flight tracks and weather</h2>
+    <p class="lede">Everything the model knows comes from two public sources. Landings, holding, flight phase and the runway in use are never given to it as labels. They are worked out from the tracks afterwards, and only to test the model.</p>
+  </div>
+
+  <div class="grid2">
+    <div class="card">
+      <span class="tag">Positions</span>
+      <h3>ADS-B from volunteer receivers</h3>
+      <p class="soft">The <a href="https://adsb.lol/">adsb.lol</a> archive: one worldwide file a day, with each aircraft's position, altitude, speed, track and climb rate, reported about every 2 seconds. We downloaded two years, 14 Dec 2024 to 13 Dec 2026, and kept every report within 120 nm of 80 large airports and 60 nm of 200 small ones.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Weather</span>
+      <h3>METAR reports</h3>
+      <p class="soft">Every METAR for the same two years, from the Iowa Environmental Mesonet at Iowa State University: wind, gusts, visibility, ceiling, temperature, dew point, altimeter, precipitation and flight category. US airports report about hourly, most others every half hour.</p>
+    </div>
+  </div>
+
+  <div class="fig">
+    <h3>What the released model trained on</h3>
+    <p class="soft" style="max-width:75ch">209 regions, each a 60 nm circle below 18,000 ft. A mix of busy hubs, international airports and small, mostly untowered US fields, so the model sees very different kinds of airspace.</p>
+    <svg id="mix" viewBox="0 0 1000 120" role="img" aria-label="Training regions: 22 large US regions, 43 large airports outside the US and 144 small US fields"></svg>
+    <figcaption>5,898 airport-days between 14 Dec 2024 and 12 Oct 2026: about 1.5 M training samples and 3.4 M aircraft-hours.</figcaption>
+  </div>
+
+  <div class="fig">
+    <h3>Splits by time, with a final test locked away</h3>
+    <svg id="timeline" viewBox="0 0 1000 190" role="img" aria-label="Timeline from December 2024 to December 2026: training days, a reserved day every sixth day in the first year, then a validation month and a test month at the end"></svg>
+    <figcaption>Every choice, including which checkpoint to release, uses validation days only; test days are only scored. 61 reserved days (every 6th day from 14 Dec 2024), and the days next to them, are blocked for every airport and kept for one final score at the very end. Each split is separated by a one-day gap, and every sample stays inside one day.</figcaption>
+  </div>
+
+  <div class="grid2" style="align-items:stretch">
+    <div class="fig" style="margin:0">
+      <h3>Held out by airspace, not by name</h3>
+      <svg viewBox="0 -20 460 280" role="img" aria-label="Two overlapping circles: a training region's circle overlaps a held-out airport's circle, and the overlap is removed from training">
+        <defs><pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#ff8acb" stroke-width="2.2"/></pattern>
+          <clipPath id="clipT"><circle cx="165" cy="130" r="105"/></clipPath></defs>
+        <circle cx="165" cy="130" r="105" fill="none" stroke="currentColor" stroke-width="1.6" opacity=".8"/>
+        <circle cx="305" cy="130" r="112" fill="url(#hatch)" opacity=".35" clip-path="url(#clipT)"/>
+        <circle cx="305" cy="130" r="112" fill="none" stroke="#ff8acb" stroke-width="2" stroke-dasharray="6 5"/>
+        <rect x="160" y="125" width="10" height="10" fill="currentColor"/>
+        <rect x="300" y="125" width="10" height="10" fill="#ff8acb"/>
+        <text x="140" y="155" font-size="13" text-anchor="middle">training airport</text>
+        <text x="345" y="155" font-size="13" text-anchor="middle">held-out airport</text>
+        <text x="236" y="-4" font-size="12.5" text-anchor="middle" opacity=".85">overlap: dropped from training</text>
+        <path d="M236 2 L236 60" stroke="currentColor" stroke-width="1" opacity=".6"/>
+      </svg>
+      <p class="soft" style="margin-top:12px">Seattle is about 105 nm from Vancouver, inside its 120 nm circle. So every position inside a held-out airport's circle (120 nm for large airports, 60 nm for small fields) is dropped from every training region, whichever airport it was collected for. A leak check over the 34 training regions near held-out airspace found no training token inside it.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Never trained on</span>
+      <h3>Airports kept for testing</h3>
+      <ul class="tight soft">
+        <li><b style="color:var(--ink)">Seattle, Boston and Honolulu</b>: the airports every result on this page is scored at.</li>
+        <li>Small fields around Seattle and Boston, so a whole region stays unseen.</li>
+        <li>London Heathrow and Gatwick, Calgary, Melbourne, Lisbon and São Paulo, kept for later tests of airports and countries the model has never seen.</li>
+      </ul>
+      <p class="why">Holding out a name is not enough where circles overlap. Holding out the airspace is what makes a held-out score honest.</p>
+    </div>
+  </div>
+
+  <div class="grid3" style="margin-top:16px">
+    <div class="card">
+      <span class="tag">Cleaning</span>
+      <h3>Tracks a model can trust</h3>
+      <ul class="tight soft">
+        <li>Reports implying more than 650 kt or 8,000 ft/min are dropped as glitches.</li>
+        <li>Tracks are split at gaps over 2 minutes; shorter gaps are filled in.</li>
+        <li>Ground vehicles, parked aircraft, TIS-B fragments and surface reports away from an airport are removed.</li>
+        <li>Light aircraft that report airborne while taxiing are corrected to on-ground.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag">Per aircraft, every 10 s</span>
+      <h3>13 numbers</h3>
+      <p class="soft">East and north in km from the region's reference airport; altitude; ground speed; track as sine and cosine; vertical rate; on-ground, interpolated and valid flags; a compressed offset from the nearest airport (asinh of distance ÷ 0.5 km, so metres count on a taxiway and much less 50 km out); and height above it. Plus its ADS-B emitter category and a flight phase worked out from inside the window.</p>
+    </div>
+    <div class="card">
+      <span class="tag">Per airport</span>
+      <h3>Weather, tagged by geometry</h3>
+      <p class="soft">The latest METAR already issued, never a later one. Each airport's weather token also carries where the airport is, its elevation and its number of runways. Not its name: that is what lets the same weights run at an airport they never saw.</p>
+    </div>
+  </div>
+
+  <div class="fig">
+    <h3>One training sample: three hours of airspace</h3>
+    <svg id="sample" viewBox="0 0 1000 150" role="img" aria-label="Eight past 15-minute windows are seen, then four future windows are hidden and predicted"></svg>
+    <figcaption>The sky is cut into 15-minute windows, a new one every 5 minutes. Each aircraft in a window is resampled to a 10-second grid: 90 steps, read as 15 one-minute patches. A sample is the last 8 windows (2 hours) as context and the next 4 (1 hour) as targets. Training samples start every 5 minutes; validation and test samples every 15. There is no cap on aircraft: every one heard in a window is kept.</figcaption>
+  </div>
+</div></section>
+
+<!-- ================= ENCODER ================= -->
+<section id="encoder" class="alt"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">02 · The encoder</span>
+    <h2>Each aircraft becomes one token, and the sky becomes a set</h2>
+    <p class="lede">The encoder turns 15 minutes of tracks and weather into <b>4 summary tokens</b> for the airspace and <b>one token per aircraft</b>. Positions are relative, weather is tagged by geometry and aircraft have no order, so nothing in it is tied to one airport.</p>
+  </div>
+
+  <figure class="fig">
+    <svg viewBox="0 0 1200 430" role="img" aria-label="Pipeline: aircraft tracks are cut into one-minute patches, tokenized, combined with weather and summary tokens in a set transformer, then eight windows go through a context encoder and a predictor that matches an EMA target encoder." style="color:var(--ink)">
+      <defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker>
+      <marker id="arh" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#ff8acb"/></marker></defs>
+      <g fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 70 C70 40 110 110 170 80"/><path d="M20 120 C60 150 120 100 170 135"/><path d="M20 175 C80 160 110 200 170 185"/></g>
+      <g fill="currentColor"><circle cx="170" cy="80" r="5"/><circle cx="170" cy="135" r="5"/><circle cx="170" cy="185" r="5"/></g>
+      <text x="20" y="30" font-size="14" font-weight="600">ADS-B tracks</text>
+      <text x="20" y="225" font-size="12" opacity=".7">90 steps × 13 features</text>
+      <text x="20" y="242" font-size="12" opacity=".7">(10 s grid, 15 min)</text>
+      <g fill="none" stroke="currentColor" stroke-width="1.4"><rect x="215" y="60" width="150" height="30" rx="4"/><path d="M240 60v30M265 60v30M290 60v30M315 60v30M340 60v30"/></g>
+      <text x="215" y="45" font-size="14" font-weight="600">1-min patches</text>
+      <text x="215" y="112" font-size="12" opacity=".7">15 per aircraft, causal</text>
+      <path d="M180 80H210" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="215" y="135" width="150" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <text x="290" y="160" font-size="14" font-weight="600" text-anchor="middle">Patch tokenizer</text>
+      <text x="290" y="178" font-size="12" text-anchor="middle" opacity=".7">2 layers · dim 192</text>
+      <text x="290" y="195" font-size="12" text-anchor="middle" opacity=".7">latest + attention pool</text>
+      <path d="M290 92V130" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="420" y="40" width="230" height="250" rx="10" fill="none" stroke="#ff8acb" stroke-width="2.4"/>
+      <text x="535" y="66" font-size="15" font-weight="600" text-anchor="middle">Set transformer</text>
+      <text x="535" y="84" font-size="12" text-anchor="middle" opacity=".7">8 layers · dim 384 · no order</text>
+      <g font-size="12">
+        <rect x="440" y="100" width="190" height="34" rx="6" fill="none" stroke="currentColor"/><text x="535" y="122" text-anchor="middle">4 learned summary tokens</text>
+        <rect x="440" y="144" width="190" height="34" rx="6" fill="none" stroke="currentColor"/><text x="535" y="166" text-anchor="middle">≤3 weather tokens (METAR + geo)</text>
+        <rect x="440" y="188" width="190" height="34" rx="6" fill="none" stroke="currentColor"/><text x="535" y="210" text-anchor="middle">N aircraft tokens (all of them)</text>
+      </g>
+      <text x="535" y="250" font-size="12" text-anchor="middle" opacity=".7">empty slots masked, not padded in</text>
+      <text x="535" y="268" font-size="12" text-anchor="middle" opacity=".7">14.5 M params</text>
+      <path d="M368 170H435" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <text x="398" y="150" font-size="11.5" text-anchor="middle">+ phase, type</text>
+      <path d="M652 115H705" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <text x="710" y="110" font-size="13" font-weight="600">window summary</text>
+      <text x="710" y="127" font-size="12" opacity=".7">4 × 384</text>
+      <path d="M652 205H705" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <text x="710" y="200" font-size="13" font-weight="600">aircraft tokens</text>
+      <text x="710" y="217" font-size="12" opacity=".7">N × 384</text>
+      <rect x="860" y="60" width="150" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <text x="935" y="88" font-size="14" font-weight="600" text-anchor="middle">Context encoder</text>
+      <text x="935" y="106" font-size="12" text-anchor="middle" opacity=".7">8 past windows + clock</text>
+      <path d="M820 105H855" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="1040" y="60" width="140" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <text x="1110" y="88" font-size="14" font-weight="600" text-anchor="middle">Predictor</text>
+      <text x="1110" y="106" font-size="12" text-anchor="middle" opacity=".7">dim 256 · 6 layers</text>
+      <path d="M1012 95H1035" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="860" y="175" width="150" height="70" rx="8" fill="none" stroke="currentColor" stroke-width="1.8"/>
+      <text x="935" y="203" font-size="14" font-weight="600" text-anchor="middle">Forecaster + heads</text>
+      <text x="935" y="221" font-size="12" text-anchor="middle" opacity=".7">per aircraft · 1–15 min</text>
+      <path d="M820 210H855" stroke="currentColor" stroke-width="1.4" marker-end="url(#ar)"/>
+      <rect x="420" y="335" width="230" height="60" rx="10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="6 5"/>
+      <text x="535" y="361" font-size="14" font-weight="600" text-anchor="middle">EMA target encoder</text>
+      <text x="535" y="380" font-size="12" text-anchor="middle" opacity=".7">same module, no gradient</text>
+      <path d="M535 292V330" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 4" marker-end="url(#ar)"/>
+      <text x="545" y="316" font-size="12">copies weights slowly</text>
+      <path d="M655 365H1110V135" fill="none" stroke="#ff8acb" stroke-width="1.8" marker-end="url(#arh)"/>
+      <path d="M935 365V250" fill="none" stroke="#ff8acb" stroke-width="1.8" marker-end="url(#arh)"/>
+      <text x="800" y="355" font-size="12">targets: future windows, hidden aircraft, future patches</text>
+    </svg>
+    <figcaption>Everything left of the pink box runs once per aircraft; the pink box runs once per 15-minute window; the right side runs over 8 windows. Pink arrows are the targets the trained parts must match. They come from the EMA copy, never from raw positions.</figcaption>
+  </figure>
+
+  <div class="steps">
+    <div class="step"><div><span class="num">01</span><h3>Window and features</h3><div class="sz">15 min · 10 s grid · 13 features</div></div><div>
+      <p>Each aircraft heard in a window is resampled to 90 steps of 13 numbers. Aircraft heard for less than 30 seconds, and parked aircraft, are dropped.</p></div></div>
+    <div class="step"><div><span class="num">02</span><h3>Patch tokenizer</h3><div class="sz">2 layers · dim 192 · 1.06 M</div></div><div>
+      <p>The 90 steps are grouped into 15 one-minute patches, embedded and passed through a small transformer with a <b>causal mask</b>: patch <i>p</i> sees only patches up to <i>p</i>.</p>
+      <p>The aircraft token combines its <b>latest patch</b> (where it is now) with an <b>attention pool</b> over all patches (how it got there), plus small embeddings for flight phase, whether it is near an airport, and its ADS-B category.</p></div></div>
+    <div class="step"><div><span class="num">03</span><h3>Set transformer</h3><div class="sz">8 layers · dim 384 · 6 heads · 14.5 M</div></div><div>
+      <p>Aircraft tokens join 4 learned summary tokens and up to 3 weather tokens. A weather token is an MLP of the METAR fields plus an MLP of the airport's position, elevation and runway count. There is no positional encoding over aircraft, so the result does not depend on their order.</p>
+      <p>Out come the window's 4 summary tokens and a context-aware token for each aircraft, one that has now "seen" the traffic around it and the weather.</p></div></div>
+    <div class="step"><div><span class="num">04</span><h3>Context encoder</h3><div class="sz">4 layers · 7.25 M</div></div><div>
+      <p>The summaries of the 8 past windows are stacked, each tagged with its position in time and a clock input (time of day, day of week, holiday), and related over 2 hours by a transformer.</p></div></div>
+    <div class="step"><div><span class="num">05</span><h3>Predictor, forecaster and heads</h3><div class="sz">5.01 M · 3.46 M · 0.35 M</div></div><div>
+      <p>The <b>predictor</b> (dim 256) answers two kinds of question: what will the summary of each of the next 4 windows be, and what is the token of a hidden aircraft, given where it was first heard?</p>
+      <p>The <b>forecaster</b> reads each aircraft's own patches, its set-transformer token and the window summary, with one query per horizon, and predicts its patch token at +1, 2, 5, 10 and 15 minutes. Small <b>heads</b> decode position and state from it, as a correction to dead reckoning.</p></div></div>
+  </div>
+
+  <h3 style="margin-top:46px">Design choices</h3>
+  <div class="grid3">
+    <div class="card"><span class="tag">Generalization</span><h3>No airport identity</h3><p class="soft">The tokenizer only gets a yes/no "near an airport" flag. Which airport it is never goes in.</p><p class="why">An airport ID embedding cannot carry to a new airport. Relative position does.</p></div>
+    <div class="card"><span class="tag">Generalization</span><h3>Weather tagged by geometry</h3><p class="soft">Each METAR token carries where its airport is and what it is like, not a learned identity. Unused slots are masked.</p><p class="why">A region can have any number of airports, each with its own weather.</p></div>
+    <div class="card"><span class="tag">Structure</span><h3>A set, not a sequence</h3><p class="soft">Aircraft have no order and no fixed count, and every aircraft is kept. Batches are bounded by total aircraft slots instead of a per-window cap.</p><p class="why">Busy hubs exceeded a 256-aircraft cap in up to 39% of windows. Dropping aircraft would teach a false picture of busy airspace.</p></div>
+    <div class="card"><span class="tag">Physics</span><h3>Latest patch + attention pool</h3><p class="soft">An earlier tokenizer mean-pooled all 15 minutes into one vector and kept <i>less</i> of each aircraft's state than an untrained network.</p><p class="why">The latest patch keeps where the aircraft is now, unblurred; the pool keeps how it got there.</p></div>
+    <div class="card"><span class="tag">Physics</span><h3>Causal patches</h3><p class="soft">A patch token holds nothing reported after its minute ends.</p><p class="why">Forecast targets are future patch tokens, so causality keeps them from leaking the answer.</p></div>
+    <div class="card"><span class="tag">Training</span><h3>Predict embeddings, not tracks</h3><p class="soft">The core targets are embeddings from an EMA copy of the encoder, so the model spends its capacity on what is predictable, such as structure and flows, rather than on ADS-B noise.</p></div>
+  </div>
+
+  <div class="fig">
+    <h3>Where the parameters sit</h3>
+    <div class="pbars" id="pbars"></div>
+    <figcaption>31.6 M trained parameters. The 15.6 M EMA target (a slowly updated copy of the tokenizer and window encoder) brings the checkpoint to 47.2 M; it also produces the per-aircraft embeddings at inference time.</figcaption>
+  </div>
+</div></section>
+
+<!-- ================= TRAINING ================= -->
+<section id="training"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">03 · How we trained</span>
+    <h2>Learning by predicting what is hidden</h2>
+    <p class="lede">Skywatch-1 is a <b>JEPA</b> (Joint-Embedding Predictive Architecture). It hides part of the airspace, in time and in space, and learns to predict the <b>embeddings</b> a slowly updated copy of itself produces for the hidden part. No human labels are used.</p>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><span class="tag">In time</span><h3>The next hour</h3><p class="soft">From the last 2 hours of window summaries, predict the summaries of the next four 15-minute windows.</p></div>
+    <div class="card"><span class="tag">In space</span><h3>Hidden aircraft, now</h3><p class="soft">Remove 30 to 50% of the aircraft from the current window, and predict each one's token from the rest of the traffic and where it was first heard.</p></div>
+    <div class="card"><span class="tag">Per aircraft</span><h3>Its next 15 minutes</h3><p class="soft">For every aircraft, predict its own patch token 1, 2, 5, 10 and 15 minutes ahead, plus its position, state and outcome.</p></div>
+  </div>
+
+  <div class="fig">
+    <h3>Hidden aircraft are mostly hidden in blocks</h3>
+    <div class="demo">
+      <figure>
+        <svg id="sky" viewBox="0 0 600 400" role="img" aria-label="Sample airspace with two airports; pink aircraft are the ones hidden from the encoder"></svg>
+        <figcaption>Illustration, not real data. Pink aircraft are removed from what the encoder sees; the predictor must rebuild their tokens from the visible traffic plus where each was first heard.</figcaption>
+      </figure>
+      <div>
+        <p>Hiding scattered aircraft is easy: a neighbour in the same stream gives the answer away. So most samples hide a contiguous block, which forces the model to reason about flows, the runway in use and the weather.</p>
+        <div class="ctl" role="group" aria-label="Masking pattern">
+          <button id="k-near" aria-pressed="true">Neighbourhood · 40%</button>
+          <button id="k-wedge" aria-pressed="false">Airport wedge · 40%</button>
+          <button id="k-rand" aria-pressed="false">Scattered · 20%</button>
+        </div>
+        <label class="range" for="frac">Hide <output id="fo">40%</output><input id="frac" type="range" min="30" max="50" value="40"></label>
+        <div class="ctl"><button id="again">New anchor aircraft</button></div>
+        <p id="kdesc" class="soft" style="font-size:15px"></p>
+      </div>
+    </div>
+  </div>
+
+  <h3 style="margin-top:40px">The objective</h3>
+  <p class="soft" style="max-width:76ch">Every term is a smooth-L1 loss. Apart from the four decoding heads, every target is an embedding from the EMA target encoder (momentum 0.996 rising to 1.0, LayerNorm-ed targets, no gradient). The head weights were set from short pilot runs, so that each head takes a fixed share of the encoder's gradient, and none was tuned on results.</p>
+  <div class="card scroll" style="padding:6px 8px">
+    <table>
+      <thead><tr><th>Term</th><th>Predicts</th><th>From</th><th class="n">Weight</th></tr></thead>
+      <tbody>
+        <tr><td>Temporal</td><td>The next 4 windows' summary tokens</td><td>Context of 8 past windows</td><td class="n">1.0 / 0.8 / 0.6 / 0.5</td></tr>
+        <tr><td>Spatial</td><td>Hidden aircraft tokens in the current window</td><td>Visible aircraft + where each was first heard</td><td class="n">0.5</td></tr>
+        <tr><td>Variance</td><td>Spread of each summary dimension, against collapse</td><td>Batch</td><td class="n">0.02</td></tr>
+        <tr><td>Forecast</td><td>Target patch token at +1, 2, 5, 10, 15 min</td><td>Own patches, set token, summary</td><td class="n">1.0</td></tr>
+        <tr><td>Future-state head</td><td>Position and state at each horizon, as a correction to dead reckoning</td><td>Forecaster</td><td class="n">0.46</td></tr>
+        <tr><td>State head</td><td>Altitude, speed, climb and track now</td><td>Latest patch + set token</td><td class="n">0.83</td></tr>
+        <tr><td>Mixture head</td><td>5 possible positions with probabilities at 5, 10, 15 min</td><td>Forecaster</td><td class="n">0.011</td></tr>
+        <tr><td>Outcome head</td><td>Airborne in the area, on the ground, left the area or lost coverage</td><td>Forecaster</td><td class="n">0.076</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid2" style="margin-top:26px">
+    <div class="card">
+      <span class="tag">Recipe</span>
+      <h3>The training run</h3>
+      <dl class="defs">
+        <dt>Steps</dt><dd>16,000, about 1.3 passes over the training samples</dd>
+        <dt>Batch</dt><dd>128 samples × 4 accumulation, bf16</dd>
+        <dt>Optimizer</dt><dd>AdamW, β 0.9 / 0.95, weight decay 0.05, gradient clip 1.0</dd>
+        <dt>Schedule</dt><dd>Peak learning rate 1.5e-4, 5% warm-up, cosine to 1e-6</dd>
+        <dt>Hardware</dt><dd>One NVIDIA GB10 (DGX Spark), about 27 hours</dd>
+      </dl>
+    </div>
+    <div class="card">
+      <span class="tag">Checkpoint choice</span>
+      <h3>A rule fixed before training</h3>
+      <p class="soft">Checkpoints were scored every 1,000 steps on validation days of the trained regions, with a count probe plus a quick motion readout. The rule picked <b style="color:var(--ink)">step 2,000 of 16,000</b>, and that is the released checkpoint. The final step scored within 0.5% of it.</p>
+      <p class="why">Fixing the rule, and every pass criterion, before seeing results keeps us from moving the bar to where the model landed.</p>
+    </div>
+  </div>
+
+  <h3 style="margin-top:46px">How it got here</h3>
+  <p class="soft" style="max-width:76ch">Skywatch-1 is the result of a series of controlled experiments, each judged against criteria written before it ran, against the same network with random weights, and against forecasts from the aircraft's own track alone.</p>
+  <div class="chrono">
+    <div class="ev"><div class="dot"></div><div><h3>A model of one region</h3><p>The first model trained on a year of the San Francisco Bay Area. It learned what normal traffic looks like and beat simple count baselines, but adding its embedding to an aircraft's track made motion forecasts <i>worse</i>. It had learned traffic, not how aircraft move.</p></div></div>
+    <div class="ev"><div class="dot"></div><div><h3>Four ways to teach motion</h3><p>Four Bay models differed only in what they were asked to predict: the original objective (A), plus a per-aircraft forecast (B), plus a state head (C), or the forecast plus position, state, spread and outcome heads (D). Only forecasting each aircraft's own future taught motion, and D won on every pre-set criterion: 18% closer than the track alone at 5 minutes on test days. Three training seeds agreed.</p></div></div>
+    <div class="ev"><div class="dot"></div><div><h3>Airport-agnostic, and held out</h3><p>D was trained on 22 US regions, with Seattle, Boston and Honolulu held out. Motion transferred: at those unseen airports its embedding made 5-minute forecasts 15% closer than the track alone. Traffic counts transferred much less well.</p></div></div>
+    <div class="ev hot"><div class="dot"></div><div><h3>Skywatch-1: 209 regions</h3><p>The same setup and size, trained on about six times the data: 209 regions and 5,898 airport-days. Held-out count skill rose from 0.137 to 0.230, and the in-training motion check improved from 0.815 to 0.746.</p></div></div>
+  </div>
+</div></section>
+
+<!-- ================= RESULTS ================= -->
+<section id="results" class="alt"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">04 · Results</span>
+    <h2>Tested where it never trained</h2>
+    <p class="lede">Median position error at Seattle, Boston and Honolulu over the test month (14 Nov to 13 Dec 2026), for every aircraft heard in the minute before each cutoff, against a straight line from its last report.</p>
+  </div>
+  <div class="fig">
+    <svg id="res" viewBox="0 0 1000 330" role="img" aria-label="Median 5, 10 and 15 minute position error at Seattle, Boston and Honolulu: the model against a straight line"></svg>
+    <figcaption>At 5 minutes the model roughly halves the error. A straight line is a weak baseline: against a learned readout of the aircraft's own track, the stricter test, the earlier 22-region model was 15% closer at these airports, and Skywatch-1's in-training check is better still. To reproduce the numbers, run <code>examples/evaluate.py</code>.</figcaption>
+  </div>
+  <div class="card scroll" style="padding:6px 8px">
+    <table>
+      <thead><tr><th>Ahead</th><th class="n">Seattle</th><th class="n">straight line</th><th class="n">Boston</th><th class="n">straight line</th><th class="n">Honolulu</th><th class="n">straight line</th></tr></thead>
+      <tbody id="restab"></tbody>
+    </table>
+  </div>
+  <div class="grid2" style="margin-top:16px">
+    <div class="card"><span class="tag">Still in progress</span><h3>What is not final</h3><ul class="tight soft">
+      <li>The official motion score for this checkpoint is still running; the stricter numbers above are from the in-training check and the earlier model.</li>
+      <li>The final score on the 61 reserved days has not been run.</li>
+      <li>Anomaly detection is a natural next use, but it has not been evaluated on this checkpoint.</li></ul></div>
+    <div class="card"><span class="tag">Limitations</span><h3>Where it falls short</h3><ul class="tight soft">
+      <li>Traffic counts transfer less well than motion: gradient boosting on raw counts still beats the count probe at two of the three held-out airports.</li>
+      <li>One minute ahead, it barely beats a straight line at Seattle.</li>
+      <li>Data comes from volunteer receivers, so coverage is thinner at low altitude, on the ground and at small fields. It sees no flight plans, clearances or radio.</li></ul></div>
+  </div>
+</div></section>
+
+<!-- ================= USE ================= -->
+<section id="use"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">05 · Use it</span>
+    <h2>Run it in a few minutes</h2>
+    <p class="lede">Python 3.10 or later; a GPU is optional. The first run downloads the weights (189 MB) and one day of Seattle traffic (35 MB).</p>
+  </div>
+  <div class="grid2">
+    <pre><code>git clone https://github.com/vselvarajijay/skywatch
+cd skywatch
+pip install -e .
+python examples/quickstart.py</code></pre>
+    <div class="card">
+      <h3>Tell us what breaks</h3>
+      <p class="soft">This is a research preview, and feedback is the point. If a forecast looks wrong, setup fails or a number here does not reproduce, <a href="https://github.com/vselvarajijay/skywatch/issues/new/choose">open an issue</a>.</p>
+      <div class="btns" style="margin-top:14px"><a class="btn primary" href="https://github.com/vselvarajijay/skywatch">GitHub</a><a class="btn" href="https://huggingface.co/vselvarajijay/skywatch-1">Model card</a></div>
+    </div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap cols">
+  <div><h3>skywatch</h3><p>Research preview. Not for flight, air traffic control or any safety use.</p></div>
+  <div><h3>License</h3><p>Code: <a href="https://github.com/vselvarajijay/skywatch/blob/main/LICENSE">Apache-2.0</a>. Weights: research preview, no formal license yet. Data contains information from <a href="https://adsb.lol/">adsb.lol</a>, available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>; METAR observations courtesy of the Iowa Environmental Mesonet, Iowa State University.</p></div>
+  <div><h3>Links</h3><p><a href="https://github.com/vselvarajijay/skywatch">Code</a> · <a href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a> · <a href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a> · <a href="https://github.com/vselvarajijay/skywatch/issues/new/choose">Feedback</a></p></div>
+</div></footer>
+
+<script>
+(() => {
+const NS = 'http://www.w3.org/2000/svg', HOT = '#ff8acb';
+const $ = (id) => document.getElementById(id);
+
+/* region mix */
+{
+  const parts = [['22 large US regions', 22], ['43 large airports outside the US', 43], ['144 small US fields', 144]];
+  const tot = 209, W = 1000; let x = 0, h = '';
+  parts.forEach(([label, n], i) => {
+    const w = n / tot * W;
+    h += `<rect x="${x + (i ? 2 : 0)}" y="14" width="${w - (i ? 2 : 0)}" height="44" rx="6" fill="${i === 2 ? HOT : 'currentColor'}" opacity="${[0.9, 0.5, 1][i]}"/>`;
+    h += `<text x="${x + 4}" y="88" font-size="15" font-weight="600">${n}</text><text x="${x + 4}" y="108" font-size="13" opacity=".75">${label.replace(/^\d+ /, '')}</text>`;
+    x += w;
+  });
+  $('mix').innerHTML = h;
+}
+
+/* timeline */
+{
+  const t0 = Date.UTC(2024, 11, 14), t1 = Date.UTC(2026, 11, 14), L = 40, R = 960, W = R - L;
+  const X = (y, m, d) => L + (Date.UTC(y, m, d) - t0) / (t1 - t0) * W;
+  let h = '';
+  const band = (x0, x1, y, fill, op) => `<rect x="${x0}" y="${y}" width="${Math.max(2, x1 - x0)}" height="30" rx="4" fill="${fill}" opacity="${op}"/>`;
+  h += band(X(2024, 11, 14), X(2026, 9, 13), 60, 'currentColor', 0.22);
+  h += band(X(2026, 9, 14), X(2026, 10, 13), 60, 'currentColor', 0.75);
+  h += band(X(2026, 10, 14), X(2026, 11, 14), 60, HOT, 1);
+  for (let i = 0; i < 61; i++) {
+    const xx = X(2024, 11, 14 + 6 * i);
+    h += `<rect x="${xx - 1}" y="60" width="2.4" height="30" fill="${HOT}"/>`;
+  }
+  h += `<text x="${X(2025, 5, 14)}" y="44" font-size="13" text-anchor="middle">61 reserved days, every 6th day</text>`;
+  h += `<text x="${X(2026, 2, 1)}" y="80" font-size="13" text-anchor="middle" dy=".1em">training days</text>`;
+  const vx = X(2026, 9, 28), tx = X(2026, 10, 28);
+  h += `<path d="M${vx} 94 V118" stroke="currentColor" opacity=".6"/><text x="${vx - 6}" y="134" font-size="13" text-anchor="end">validation</text><text x="${vx - 6}" y="151" font-size="12" text-anchor="end" opacity=".7">14 Oct – 12 Nov 2026</text>`;
+  h += `<path d="M${tx} 94 V160" stroke="${HOT}"/><text x="${tx}" y="178" font-size="13" text-anchor="end">test · 14 Nov – 13 Dec 2026</text>`;
+  for (const [y, m, lab] of [[2024, 11, 'Dec 2024'], [2025, 5, 'Jun 2025'], [2025, 11, 'Dec 2025'], [2026, 5, 'Jun 2026']]) {
+    const xx = X(y, m, 14); h += `<path d="M${xx} 96 V104" stroke="currentColor" opacity=".5"/><text x="${xx}" y="120" font-size="12" opacity=".7" text-anchor="middle" class="mono">${lab}</text>`;
+  }
+  $('timeline').innerHTML = h;
+}
+
+/* sample strip */
+{
+  let h = ''; const w = 66, g = 8, x0 = 40;
+  for (let i = 0; i < 12; i++) {
+    const x = x0 + i * (w + g), fut = i >= 8, now = i === 7;
+    const lab = (i - 7) * 15;
+    if (fut) h += `<rect x="${x}" y="40" width="${w}" height="48" rx="6" fill="${HOT}" opacity=".85"/>`;
+    else h += `<rect x="${x + .75}" y="40.75" width="${w - 1.5}" height="46.5" rx="6" fill="none" stroke="${now ? HOT : 'currentColor'}" stroke-width="${now ? 2.2 : 1.3}" opacity="${now ? 1 : .7}"/>`;
+    if (now) { for (const [cx, cy, hid] of [[14, 14, 0], [30, 30, 1], [48, 18, 0], [20, 36, 1], [54, 34, 0], [40, 10, 1]]) h += `<circle cx="${x + cx}" cy="${40 + cy + 2}" r="3.6" fill="${hid ? HOT : 'none'}" stroke="${hid ? HOT : 'currentColor'}" stroke-width="1.3"/>`; }
+    h += `<text x="${x + w / 2}" y="28" font-size="12" text-anchor="middle" opacity=".75" class="mono">${lab > 0 ? '+' : ''}${lab === 0 ? 'now' : lab + 'm'}</text>`;
+  }
+  const sx = x0 + 8 * (w + g) - g / 2;
+  h += `<text x="${x0}" y="118" font-size="14" font-weight="600">8 past windows · 2 hours seen</text><text x="${x0}" y="138" font-size="13" opacity=".75">some aircraft hidden in the "now" window</text>`;
+  h += `<text x="${sx + 6}" y="118" font-size="14" font-weight="600">4 future windows · 1 hour</text><text x="${sx + 6}" y="138" font-size="13" opacity=".75">predicted as embeddings</text>`;
+  $('sample').innerHTML = h;
+}
+
+/* parameter bars */
+{
+  const P = [['Set transformer (window encoder)', 14.5], ['Context encoder', 7.25], ['Predictor', 5.01], ['Forecaster', 3.46], ['Patch tokenizer', 1.06], ['Heads', 0.35]];
+  $('pbars').innerHTML = P.map(([n, v], i) => `<div class="pbar${i ? '' : ' h'}"><span>${n}</span><i style="width:${v / 14.5 * 100}%"></i><span>${v} M</span></div>`).join('');
+}
+
+/* results */
+{
+  const R = {Seattle: [[.32, .33], [.90, 1.15], [3.46, 7.77], [8.70, 25.15], [12.99, 42.35]],
+             Boston: [[.47, .52], [1.14, 1.46], [4.13, 8.26], [9.27, 23.75], [13.23, 37.99]],
+             Honolulu: [[.46, .53], [1.26, 1.67], [4.46, 9.03], [10.74, 27.47], [16.68, 43.84]]};
+  const H = ['1 min', '2 min', '5 min', '10 min', '15 min'];
+  $('restab').innerHTML = H.map((hz, i) => `<tr><td>${hz}</td>${Object.values(R).map((v) => `<td class="n good">${v[i][0].toFixed(2)} km</td><td class="n">${v[i][1].toFixed(2)} km</td>`).join('')}</tr>`).join('');
+  const show = [2, 3, 4], ap = Object.keys(R), W = 1000, L = 60, top = 30, bot = 280, max = 45;
+  const y = (v) => bot - v / max * (bot - top);
+  let h = '';
+  for (const t of [0, 10, 20, 30, 40]) h += `<line x1="${L}" x2="${W - 10}" y1="${y(t)}" y2="${y(t)}" stroke="currentColor" opacity=".12"/><text x="${L - 10}" y="${y(t)}" dy=".35em" font-size="12" text-anchor="end" opacity=".7">${t} km</text>`;
+  const gw = (W - L - 10) / ap.length;
+  ap.forEach((a, k) => {
+    const gx = L + k * gw + 26;
+    show.forEach((hi, j) => {
+      const bx = gx + j * 82, [m, s] = R[a][hi];
+      h += `<rect x="${bx}" y="${y(s)}" width="30" height="${bot - y(s)}" rx="3" fill="currentColor" opacity=".28"/>`;
+      h += `<rect x="${bx + 32}" y="${y(m)}" width="30" height="${bot - y(m)}" rx="3" fill="${HOT}"/>`;
+      h += `<text x="${bx + 47}" y="${y(m) - 6}" font-size="11.5" text-anchor="middle">${m.toFixed(1)}</text>`;
+      h += `<text x="${bx + 31}" y="${bot + 18}" font-size="12" text-anchor="middle" opacity=".75" class="mono">${H[hi]}</text>`;
+    });
+    h += `<text x="${gx + 113}" y="${bot + 42}" font-size="14" font-weight="600" text-anchor="middle">${a}</text>`;
+  });
+  h += `<rect x="${W - 300}" y="6" width="12" height="12" rx="2" fill="${HOT}"/><text x="${W - 282}" y="16" font-size="13">Skywatch-1</text><rect x="${W - 180}" y="6" width="12" height="12" rx="2" fill="currentColor" opacity=".28"/><text x="${W - 162}" y="16" font-size="13">straight line</text>`;
+  $('res').setAttribute('viewBox', `0 0 ${W} ${bot + 52}`);
+  $('res').innerHTML = h;
+}
+
+/* masking demo */
+{
+  const svg = $('sky');
+  const A = [{x: 200, y: 230, n: 'Airport A'}, {x: 420, y: 150, n: 'Airport B'}];
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const planes = [];
+  for (let i = 0; i < 46; i++) { const a = A[i % 2], r = 20 + rnd() * 150, t = rnd() * Math.PI * 2;
+    planes.push({x: Math.max(12, Math.min(588, a.x + r * Math.cos(t))), y: Math.max(12, Math.min(388, a.y + r * Math.sin(t))), apt: i % 2, h: rnd() * 360, z: rnd()}); }
+  let kind = 'near', anchor = 0;
+  const D = {near: 'Neighbourhood: hide the aircraft closest to a random anchor aircraft, a patch of sky.',
+    wedge: 'Airport wedge: hide the aircraft whose bearing from the anchor\u2019s airport is closest to the anchor\u2019s, a sector such as an approach corridor.',
+    rand: 'Scattered: hide aircraft at random. The easiest pattern, so it is used in only 20% of samples.'};
+  function draw() {
+    const f = +$('frac').value / 100; $('fo').textContent = Math.round(f * 100) + '%';
+    const an = planes[anchor];
+    const score = planes.map((p) => {
+      if (kind === 'rand') return p.z;
+      if (kind === 'near') return Math.hypot(p.x - an.x, p.y - an.y);
+      const a = A[an.apt], b0 = Math.atan2(an.x - a.x, a.y - an.y), b = Math.atan2(p.x - a.x, a.y - p.y);
+      const o = ((b - b0 + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI; return Math.abs(o) + (p.apt !== an.apt) * 10; });
+    const n = Math.round(planes.length * f), hid = new Set(score.map((s, i) => [s, i]).sort((a, b) => a[0] - b[0]).slice(0, n).map((x) => x[1]));
+    let h = '';
+    A.forEach((a) => { h += `<circle cx="${a.x}" cy="${a.y}" r="9" fill="none" stroke="currentColor" stroke-width="2"/><line x1="${a.x - 14}" y1="${a.y + 6}" x2="${a.x + 14}" y2="${a.y - 6}" stroke="currentColor" stroke-width="3"/><text x="${a.x + 14}" y="${a.y + 24}" font-size="13">${a.n}</text>`; });
+    if (kind === 'wedge') { const a = A[an.apt]; h += `<line x1="${a.x}" y1="${a.y}" x2="${a.x + (an.x - a.x) * 3}" y2="${a.y + (an.y - a.y) * 3}" stroke="${HOT}" stroke-dasharray="4 4" opacity=".8"/>`; }
+    planes.forEach((p, i) => { const c = hid.has(i); h += `<g transform="translate(${p.x} ${p.y}) rotate(${p.h})"><path d="M0 -7 L5 6 L0 3 L-5 6Z" fill="${c ? HOT : 'currentColor'}" opacity="${c ? 1 : .5}"/></g>`; });
+    h += `<circle cx="${an.x}" cy="${an.y}" r="12" fill="none" stroke="${HOT}" stroke-width="2"/><text x="12" y="24" font-size="13">${n} of ${planes.length} hidden · ring = anchor</text>`;
+    svg.innerHTML = h; $('kdesc').textContent = D[kind];
+  }
+  const ks = {near: 'k-near', wedge: 'k-wedge', rand: 'k-rand'};
+  Object.entries(ks).forEach(([k, id]) => $(id).addEventListener('click', () => { kind = k; Object.values(ks).forEach((j) => $(j).setAttribute('aria-pressed', j === id)); draw(); }));
+  $('frac').addEventListener('input', draw);
+  $('again').addEventListener('click', () => { anchor = Math.floor(rnd() * planes.length); draw(); });
+  draw();
+}
+
+/* nav highlight */
+{
+  const links = [...document.querySelectorAll('.bar nav a')];
+  const secs = links.map((a) => document.querySelector(a.getAttribute('href')));
+  const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, {rootMargin: '-45% 0px -50% 0px'});
+  secs.forEach((s) => s && io.observe(s));
+}
+})();
+</script>
+</body>
+</html>
