@@ -15,12 +15,12 @@
 <style>
 :root{
   --bg:#11131c;--panel:#171a25;--panel2:#1d2130;--line:#2a2f40;--ink:#f3f4f9;--soft:#a2a8bc;
-  --hot:#ff8acb;--hotink:#ff8acb;--track:rgba(243,244,249,.16);
+  --hot:#ff8acb;--hotink:#ff8acb;--track:rgba(243,244,249,.16);--good:#2bb0c0;--miss:#e38c16;
   color-scheme:dark;
 }
 @media (prefers-color-scheme:light){:root{
   --bg:#ffffff;--panel:#f6f7fb;--panel2:#eef0f7;--line:#e1e4ee;--ink:#11131c;--soft:#596077;
-  --hot:#ff8acb;--hotink:#c42a7e;--track:rgba(17,19,28,.14);color-scheme:light;
+  --hot:#ff8acb;--hotink:#c42a7e;--track:rgba(17,19,28,.14);--good:#0b8fa3;--miss:#c77700;color-scheme:light;
 }}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:70px;scroll-behavior:smooth}
@@ -192,6 +192,16 @@ select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-toggles input{accent-color:var(--hot);width:17px;height:17px}
 .rp-card table{font-size:13.5px;margin:6px 0 8px}.rp-card th,.rp-card td{padding:5px 4px}
 .rp-card td.hot{color:var(--hotink);font-weight:600}
+.lede b.g,.rp-legend .g{color:var(--good)}.lede b.m,.rp-legend .m{color:var(--miss)}
+.rp-legend b.lg{font-size:13px;line-height:1}
+.st{font-weight:600}.st.hit{color:var(--good)}.st.miss{color:var(--miss)}
+.rp-acc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.seg-sm{padding:2px}.seg-sm button{min-height:30px;padding:0 10px;font-size:13px}
+table.rp-acc{font-size:13.5px;margin:4px 0 8px}table.rp-acc th,table.rp-acc td{padding:6px 4px}
+table.rp-acc th{font-size:11.5px}table.rp-acc td:first-child{white-space:nowrap;width:52px}
+.accbar{position:relative;height:20px;border-radius:4px;background:var(--track)}
+.accbar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--good)}
+.accbar span{position:relative;display:block;padding-left:7px;line-height:20px;font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink);text-shadow:0 0 3px var(--bg)}
 .rp-card p{font-size:12.5px;color:var(--soft);margin:0}
 .rp-card-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
 .loading .rp-map{opacity:.6}
@@ -242,7 +252,7 @@ footer h3{font-size:15px;color:var(--ink)}
   <div class="sec-head">
     <span class="kicker">Replay · held-out airports</span>
     <h2>Watch it forecast a busy hour</h2>
-    <p class="lede">Real traffic from the test month at airports the model never trained on. Every 5 minutes Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>; the dotted line is where the aircraft really went, and the pink ring is where the model expected it to be by now.</p>
+    <p class="lede">Real traffic from the test month at airports the model never trained on. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>, and the pink ring is where the model expects the aircraft to be now. As each minute mark comes due it turns <b class="g">teal if the aircraft is within tolerance</b> or <b class="m">amber if it is not</b>, with a line to where it really was. Near minutes are mostly right; the error grows the further ahead it looks.</p>
   </div>
   <div id="replay-app">
     <div class="rp-top">
@@ -250,7 +260,7 @@ footer h3{font-size:15px;color:var(--ink)}
         <button data-region="sea" aria-pressed="true">Seattle</button><button data-region="bos" aria-pressed="false">Boston</button><button data-region="hnl" aria-pressed="false">Honolulu</button>
       </div>
       <select class="rp-hour" aria-label="Busy hour"></select>
-      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="2" aria-pressed="true">5 min</button><button data-hz="3" aria-pressed="false">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
+      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="true">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
     </div>
     <div class="rp">
       <div>
@@ -258,7 +268,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <canvas aria-label="Top-down map of the airspace around the airport, with each aircraft, its recent trail, the model's forecast and its actual path" role="img"></canvas>
           <div class="rp-over"><div class="rp-name"></div><div class="rp-clock">–</div><div class="rp-date"></div></div>
           <div class="rp-zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button></div>
-          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><i class="act"></i>actual path</span><span><i class="trl"></i>last 3 min</span></div>
+          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><b class="lg g">●</b>right</span><span><b class="lg m">✕</b>wrong</span><span><i class="act"></i>actual path</span></div>
           <div class="rp-tip" hidden></div>
         </div>
         <div class="rp-bar">
@@ -269,8 +279,10 @@ footer h3{font-size:15px;color:var(--ink)}
       </div>
       <div class="rp-side">
         <div class="card">
-          <span class="tag" data-v="hz">5-minute error, this hour</span>
-          <div class="rp-score"><div class="hot"><b data-v="m5">–</b><span>Skywatch-1</span></div><div><b data-v="s5">–</b><span>straight line</span></div></div>
+          <div class="rp-acc-h"><span class="tag">Right within</span>
+            <div class="seg seg-sm" role="group" aria-label="Counts as right within"><button data-tol="1" aria-pressed="false">1 nm</button><button data-tol="3" aria-pressed="true">3 nm</button><button data-tol="5" aria-pressed="false">5 nm</button></div>
+          </div>
+          <table class="rp-acc"><thead><tr><th>ahead</th><th>Skywatch-1</th><th class="n">straight line</th></tr></thead><tbody data-v="acc"></tbody></table>
           <p class="rp-small" data-v="n5"></p>
         </div>
         <div class="card">
@@ -286,7 +298,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">Select an aircraft to follow its forecast and see each horizon's error as it comes due. The score is the median error of every forecast at that horizon that has come due so far; the straight line continues the last report's speed, track and climb.</p>
+        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every 5 minutes; the map shows one forecast every 5, 10 or 15 minutes so that each one plays out in full. The table counts every forecast the model issued this hour. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>

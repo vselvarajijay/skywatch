@@ -1,4 +1,7 @@
-/* Airspace replay: one busy hour at a held-out airport, with Skywatch-1's forecasts issued every 5 minutes.
+/* Airspace replay: one busy hour at a held-out airport, with Skywatch-1's forecasts (the model issues one every
+   5 minutes; the replay shows one every 5, 10 or 15, as far ahead as it draws, so every horizon comes due on screen).
+   As each horizon comes due the forecast point is marked right (teal dot) or wrong (amber cross, with a line to
+   where the aircraft really was), against a tolerance in nautical miles.
    Data: assets/replay/<region>.json, written by scripts/build_replay.py. Positions are in 10 m units east and
    north of the airport, altitudes in 100 ft. */
 (() => {
@@ -9,18 +12,21 @@ const canvas = $('canvas'), ctx = canvas.getContext('2d');
 const tip = $('.rp-tip');
 const ZONES = {sea: 'America/Los_Angeles', bos: 'America/New_York', hnl: 'Pacific/Honolulu'};
 const LEAD = [1, 2, 5, 10, 15].map((m) => m * 60 - 10);     // seconds after the cutoff of each horizon
-const TRAIL_S = 180, GAP = 3;                                 // trail length; a gap of more than 3 steps breaks a track
+const TRAIL_S = 180;                                          // trail length, seconds
 const cache = {};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
-let half = 40, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 2;
+let half = 40, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 3, tolNm = 3;
+const EVERY = {2: 1, 3: 2, 4: 3};                          // cutoffs between forecasts shown, per horizon
+const MIN = [1, 2, 5, 10, 15];
+const tolKm = () => tolNm * 1.852;
 let W = 0, Hh = 0, dpr = 1, colors = {};
 
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n) => cs.getPropertyValue(n).trim();
-  colors = {bg: v('--bg'), ink: v('--ink'), soft: v('--soft'), line: v('--line'), hot: v('--hot'), hotink: v('--hotink')};
+  colors = {bg: v('--bg'), ink: v('--ink'), soft: v('--soft'), line: v('--line'), hot: v('--hot'), hotink: v('--hotink'), good: v('--good'), miss: v('--miss')};
 }
 
 /* ---------- data ---------- */
@@ -49,12 +55,13 @@ function prepare(d) {
         f.p = toPts(f.p); f.s = toPts(f.s);
         const tr = h.tracks[f.i];
         f.start = at(tr, c - 10);
-        f.err = LEAD.map((L, k) => { const q = at(tr, c + L); return q ? [Math.hypot(f.p[k][0] - q[0], f.p[k][1] - q[1]), Math.hypot(f.s[k][0] - q[0], f.s[k][1] - q[1])] : null; });
+        f.act = LEAD.map((L) => at(tr, c + L));
+        f.err = LEAD.map((L, k) => { const q = f.act[k]; return q ? [Math.hypot(f.p[k][0] - q[0], f.p[k][1] - q[1]), Math.hypot(f.s[k][0] - q[0], f.s[k][1] - q[1])] : null; });
         f.err.forEach((e, k) => { if (e) h.scores.push({t: c + LEAD[k], k, m: e[0], s: e[1]}); });
       }
     });
     h.scores.sort((a, b) => a.t - b.t);
-    h.end = h.cutoffs[h.cutoffs.length - 1] + 300;
+    h.end = h.cutoffs[0] + 3600;
   }
   return d;
 }
@@ -72,7 +79,7 @@ function at(tr, s) {                                  // [x km, y km, alt ft, on
 
 function cutoffIndex() {
   let j = -1;
-  for (let k = 0; k < hour.cutoffs.length; k++) if (hour.cutoffs[k] <= T) j = k;
+  for (let k = 0; k < hour.cutoffs.length; k += EVERY[hz]) if (hour.cutoffs[k] <= T) j = k;
   return j;
 }
 
@@ -166,11 +173,31 @@ function draw() {
       ctx.globalAlpha = 0.6 * a; ctx.strokeStyle = colors.soft; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
       line([f.start, f.s[hz]]); ctx.stroke(); ctx.setLineDash([]);
     }
-    ctx.globalAlpha = (focus >= 0 ? (f.i === focus ? 1 : 0.25) : 0.85);
-    ctx.strokeStyle = colors.hotink; ctx.lineWidth = f.i === focus ? 2.4 : 1.6;
-    line([f.start, ...f.p.slice(0, hz + 1)]); ctx.stroke();
-    ctx.fillStyle = colors.hotink;
-    for (const p of f.p.slice(0, hz + 1)) { ctx.beginPath(); ctx.arc(sx(p[0]), sy(p[1]), f.i === focus ? 3 : 2, 0, 7); ctx.fill(); }
+    // the forecast: pink while pending; each leg takes the colour of the horizon it ends at once that is due
+    const fa = focus >= 0 ? (f.i === focus ? 1 : 0.22) : 0.9, wide = f.i === focus ? 2.6 : 1.7;
+    const pts = [f.start, ...f.p.slice(0, hz + 1)];
+    const st = pts.slice(1).map((_, k) => status(f, c, k));
+    for (let k = 0; k < st.length; k++) {
+      ctx.globalAlpha = fa; ctx.lineWidth = wide;
+      ctx.strokeStyle = st[k] === 'hit' ? colors.good : st[k] === 'miss' ? colors.miss : st[k] === 'gone' ? colors.soft : colors.hotink;
+      line([pts[k], pts[k + 1]]); ctx.stroke();
+    }
+    st.forEach((v, k) => {
+      const p = f.p[k], X = sx(p[0]), Y = sy(p[1]);
+      ctx.globalAlpha = fa;
+      if (v === 'miss') {                                   // the miss: a cross at the forecast, a line to the truth
+        const q = f.act[k];
+        ctx.strokeStyle = colors.miss; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(sx(q[0]), sy(q[1])); ctx.stroke(); ctx.setLineDash([]);
+        const r = f.i === focus ? 5 : 3.6;
+        ctx.lineWidth = f.i === focus ? 2.4 : 2;
+        ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke();
+      } else {
+        ctx.fillStyle = v === 'hit' ? colors.good : v === 'gone' ? colors.soft : colors.hotink;
+        ctx.beginPath(); ctx.arc(X, Y, v === 'hit' ? (f.i === focus ? 4.5 : 3.4) : (f.i === focus ? 3 : 2), 0, 7); ctx.fill();
+        if (v === 'hit') { ctx.strokeStyle = colors.bg; ctx.lineWidth = 1.2; ctx.stroke(); }
+      }
+    });
     if (f.i === focus && hz >= 3) {                         // the 10-minute spread
       const r = f.r * km2px();
       ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(sx(f.p[3][0]), sy(f.p[3][1]), r, 0, 7); ctx.fill();
@@ -199,6 +226,13 @@ function draw() {
   hud(j, c, fc);
 }
 
+function status(f, c, k) {
+  if (T < c + LEAD[k]) return 'pending';
+  const e = f.err[k];
+  if (!e) return 'gone';                                    // not heard at that time: landed or left coverage
+  return e[0] <= tolKm() ? 'hit' : 'miss';
+}
+
 function ghost(f, c) {
   const dt = T - c;
   if (dt < 0 || dt > LEAD[hz]) return null;
@@ -216,10 +250,8 @@ const median = (a) => { if (!a.length) return NaN; const b = [...a].sort((x, y) 
 let lastHud = '';
 function hud(j, c, fc) {
   const airborne = hour.tracks.reduce((n, tr) => { const q = at(tr, T); return n + (q && !q[3] ? 1 : 0); }, 0);
-  const next = j + 1 < hour.cutoffs.length ? hour.cutoffs[j + 1] - T : null;
-  const done = hour.scores.filter((s) => s.t <= T && s.k === hz);
-  const m = median(done.map((s) => s.m)), st = median(done.map((s) => s.s));
-  const key = [Math.floor(T), j, sel, hover, hz].join();
+  const nj = j + EVERY[hz], next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
+  const key = [Math.floor(T), j, sel, hover, hz, tolNm].join();
   if (key === lastHud) return; lastHud = key;
   $('.rp-clock').textContent = fmtClock(T, 's');
   $('.rp-date').textContent = new Intl.DateTimeFormat('en-US', {timeZone: (D.timezone || ZONES[D.region]), weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'}).format(new Date((hour.start + T) * 1000));
@@ -227,14 +259,26 @@ function hud(j, c, fc) {
   $('[data-v=fc]').textContent = fc.length;
   $('[data-v=issued]').textContent = c == null ? '–' : fmtClock(c);
   $('[data-v=next]').textContent = next == null ? 'end of the hour' : `in ${Math.floor(next / 60)}:${String(Math.floor(next % 60)).padStart(2, '0')}`;
-  $('[data-v=m5]').textContent = done.length ? `${m.toFixed(1)} km` : '–';
-  $('[data-v=s5]').textContent = done.length ? `${st.toFixed(1)} km` : '–';
-  $('[data-v=hz]').textContent = `${[1, 2, 5, 10, 15][hz]}-minute error, this hour`;
-  $('[data-v=n5]').textContent = done.length ? `median of ${done.length.toLocaleString()} forecasts that have come due` : `scores appear ${[1, 2, 5, 10, 15][hz]} minutes after the first forecast`;
+  accuracy();
   const pct = (T - hour.cutoffs[0]) / (hour.end - hour.cutoffs[0]) * 100;
   $('.rp-progress i').style.width = `${Math.max(0, Math.min(100, pct))}%`;
   $('.rp-scrub').value = Math.round(T);
   card(fc, c);
+}
+
+// share of forecasts within the tolerance at each horizon, over every forecast of the hour that has come due
+function accuracy() {
+  const tol = tolKm();
+  let n = 0;
+  $('[data-v=acc]').innerHTML = MIN.map((mm, k) => {
+    const d = hour.scores.filter((s) => s.k === k && s.t <= T);
+    n += d.length;
+    if (!d.length) return `<tr><td>${mm} min</td><td><div class="accbar"><i style="width:0"></i><span>not due yet</span></div></td><td class="n">–</td></tr>`;
+    const pm = d.filter((s) => s.m <= tol).length / d.length, ps = d.filter((s) => s.s <= tol).length / d.length;
+    const tip = `${Math.round(pm * 100)}% of ${d.length} forecasts within ${tolNm} nm; median error ${median(d.map((s) => s.m)).toFixed(1)} km (straight line ${median(d.map((s) => s.s)).toFixed(1)} km)`;
+    return `<tr title="${tip}"><td>${mm} min</td><td><div class="accbar"><i style="width:${pm * 100}%"></i><span>${Math.round(pm * 100)}%</span></div></td><td class="n">${Math.round(ps * 100)}%</td></tr>`;
+  }).join('');
+  $('[data-v=n5]').textContent = n ? `${n.toLocaleString()} forecast points have come due this hour, out of every forecast the model issued.` : 'Each row fills in once its horizon has passed.';
 }
 
 function card(fc, c) {
@@ -244,12 +288,14 @@ function card(fc, c) {
   el.hidden = false;
   let h = `<div class="rp-card-h"><b class="mono">${tr.id.toUpperCase()}</b><span>${q ? (q[3] ? 'on the ground' : `${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
   if (f) {
-    h += '<table><tr><th>ahead</th><th class="n">model</th><th class="n">straight</th></tr>';
-    [1, 2, 5, 10, 15].forEach((mm, k) => {
-      const e = f.err[k], ready = c + LEAD[k] <= T;
-      h += `<tr><td>${mm} min</td><td class="n hot">${e && ready ? e[0].toFixed(1) + ' km' : ready ? 'n/a' : '…'}</td><td class="n">${e && ready ? e[1].toFixed(1) + ' km' : ready ? 'n/a' : '…'}</td></tr>`;
+    h += '<table><tr><th>ahead</th><th>forecast</th><th class="n">straight</th></tr>';
+    MIN.slice(0, hz + 1).forEach((mm, k) => {
+      const v = status(f, c, k), e = f.err[k];
+      const cell = v === 'pending' ? '<span class="soft">…</span>' : v === 'gone' ? '<span class="soft">not heard</span>'
+        : `<span class="st ${v}">${v === 'hit' ? '✓ right' : '✗ off'}</span> ${(e[0] / 1.852).toFixed(1)} nm`;
+      h += `<tr><td>${mm} min</td><td>${cell}</td><td class="n">${v === 'pending' || !e ? '–' : (e[1] / 1.852).toFixed(1) + ' nm'}</td></tr>`;
     });
-    h += '</table><p>Error of the forecast issued at ' + fmtClock(c) + ', filled in as each horizon passes.</p>';
+    h += `</table><p>Forecast issued at ${fmtClock(c)}. Right means within ${tolNm} nm of where the aircraft really was.</p>`;
   } else h += '<p>No forecast for this aircraft at the last cutoff: the model forecasts aircraft airborne and heard in the minute before it.</p>';
   el.innerHTML = h;
 }
@@ -300,6 +346,11 @@ $('[data-t=straight]').addEventListener('change', (e) => { showStraight = e.targ
 root.querySelectorAll('[data-hz]').forEach((b) => b.addEventListener('click', () => {
   hz = +b.dataset.hz; lastHud = '';
   root.querySelectorAll('[data-hz]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  draw();
+}));
+root.querySelectorAll('[data-tol]').forEach((b) => b.addEventListener('click', () => {
+  tolNm = +b.dataset.tol; lastHud = '';
+  root.querySelectorAll('[data-tol]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   draw();
 }));
 $('[data-z=in]').addEventListener('click', () => { half = Math.max(15, half / 1.4); draw(); });
