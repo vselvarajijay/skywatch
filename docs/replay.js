@@ -1,5 +1,5 @@
-/* Airspace replay: one busy hour at a held-out airport, with Skywatch-1's forecasts (the model issues one every
-   5 minutes; the replay shows one every 5, 10 or 15, as far ahead as it draws, so every horizon comes due on screen).
+/* Airspace replay: one busy hour at a held-out airport, with Skywatch-1's forecasts (the data has one every
+   minute; the replay shows one every 1, 5, 10 or 15, as far ahead as it draws, so every horizon comes due on screen).
    As each horizon comes due the forecast point is marked right (teal dot) or wrong (amber cross, with a line to
    where the aircraft really was), against a tolerance in nautical miles.
    Data: assets/replay/<region>.json, written by scripts/build_replay.py. Positions are in 10 m units east and
@@ -18,9 +18,9 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
 let half = 40, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 3, tolNm = 3;
-const EVERY = {2: 1, 3: 2, 4: 3};                          // cutoffs between forecasts shown, per horizon
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
+const every = () => Math.max(1, Math.round(MIN[hz] * 60 / (hour.cutoffs[1] - hour.cutoffs[0])));   // cutoffs between forecasts shown
 let W = 0, Hh = 0, dpr = 1, colors = {};
 
 function readColors() {
@@ -79,7 +79,7 @@ function at(tr, s) {                                  // [x km, y km, alt ft, on
 
 function cutoffIndex() {
   let j = -1;
-  for (let k = 0; k < hour.cutoffs.length; k += EVERY[hz]) if (hour.cutoffs[k] <= T) j = k;
+  for (let k = 0; k < hour.cutoffs.length; k += every()) if (hour.cutoffs[k] <= T) j = k;
   return j;
 }
 
@@ -250,7 +250,7 @@ const median = (a) => { if (!a.length) return NaN; const b = [...a].sort((x, y) 
 let lastHud = '';
 function hud(j, c, fc) {
   const airborne = hour.tracks.reduce((n, tr) => { const q = at(tr, T); return n + (q && !q[3] ? 1 : 0); }, 0);
-  const nj = j + EVERY[hz], next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
+  const nj = j + every(), next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
   const key = [Math.floor(T), j, sel, hover, hz, tolNm].join();
   if (key === lastHud) return; lastHud = key;
   $('.rp-clock').textContent = fmtClock(T, 's');

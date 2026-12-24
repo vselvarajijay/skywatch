@@ -2,19 +2,26 @@
 
     python scripts/build_replay.py                       # every test region, two busy hours each
     python scripts/build_replay.py --region sea --device cuda
+    python scripts/build_replay.py --prepared data/replay-1min/prepared      # a forecast every minute
+
+The published test shards are windowed every 5 minutes, so by default the model forecasts every 5 minutes.
+--prepared points at shards of the same days windowed every minute (python -m skywatch.preprocess with
+window.stride_s: 60, one folder per region), and the model then forecasts every minute. Its windows are
+still 15 minutes long and 15 minutes apart, as in training; only where the cutoff may fall changes.
 
 For each region it picks the busiest hours of the test month (the most aircraft airborne within 70 km), then
 runs Skywatch-1 at every 5-minute cutoff of each hour. A file holds, per hour:
 
   tracks     every aircraft's reported path at 20 s steps, from 15 minutes before the first cutoff to 15 minutes
              after the last one, in units of 10 m east / north of the airport and 100 ft
-  forecasts  per cutoff, for each aircraft airborne and heard in the last minute: the model's positions at
+  forecasts  per cutoff (every 5 minutes, or every minute with --prepared), for each aircraft airborne and heard in the last minute: the model's positions at
              1, 2, 5, 10 and 15 minutes, the straight-line positions, and the 10-minute spread (1 sigma)
 
 and, once per region, the runways (skywatch/configs/airports.yaml) and coastline and lake outlines from Natural
 Earth (public domain), clipped to the map. The outlines are downloaded once into --cache.
 """
 import argparse
+import dataclasses
 import json
 import math
 import urllib.request
@@ -34,13 +41,14 @@ NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geoj
 NAMES = {"sea": "Seattle–Tacoma", "bos": "Boston Logan", "hnl": "Honolulu"}
 EXTENT_KM = 70.0          # the busy-hour count and the outlines cover this half-width
 TRACK_STEP_S = 20
-STRIDE_S = 300            # the model's windows start every 5 minutes
+TRACK_S = 300             # tracks are read from the cutoffs 5 minutes apart
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--region", choices=hub.REGIONS, action="append", help="default: every test region")
 ap.add_argument("--hours", type=int, default=2, help="busy hours per region, on different days")
 ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
 ap.add_argument("--cache", default=str(ROOT / "data" / "natural-earth"))
+ap.add_argument("--prepared", help="folder of <region>/ shards windowed every minute (see above)")
 ap.add_argument("--out", default=str(ROOT / "docs" / "assets" / "replay"))
 a = ap.parse_args()
 
@@ -123,18 +131,19 @@ def runways(apt: config.Airport) -> list[list[int]]:
     return out
 
 
-def hour(ds, by_cutoff: dict, start: float) -> dict:
-    """Tracks and forecasts for the 12 cutoffs from start; tracks run 15 minutes either side."""
-    cut = [start + k * STRIDE_S for k in range(12)]
-    track_samples = [start + k * STRIDE_S for k in range(15)]         # the last 3 only extend the tracks
-    t_lo, t_hi = start - 900, start + 11 * STRIDE_S + 900
+def hour(ds, by_cutoff: dict, start: float, every_s: int) -> dict:
+    """Tracks and forecasts for an hour of cutoffs every every_s seconds from start; tracks run 15 minutes
+    either side."""
+    cut = [start + k * every_s for k in range(3600 // every_s)]
+    track_samples = sorted(set(cut) | {start + k * TRACK_S for k in range(3600 // TRACK_S + 3)})
+    t_lo, t_hi = start - 900, cut[-1] + 900
     pts: dict[int, dict[int, tuple]] = {}
     fc: list[list] = []
     for c in track_samples:
         item = ds[by_cutoff[c]]
         x, last, hexid = last_reports(item)
         t0 = c - 900
-        for i, h in enumerate(hexid):
+        for i, h in enumerate(hexid if (c - start) % TRACK_S == 0 else ()):
             v = x[i, :, F["valid"]] > 0
             for k in np.flatnonzero(v):
                 t = t0 + 10 * k
@@ -188,9 +197,14 @@ for region in a.region or hub.REGIONS:
     for start in sorted(starts):
         d = datetime.fromtimestamp(start, timezone.utc).date()
         near = sorted({d, d - timedelta(days=1), d + timedelta(days=1)} & set(days))
-        ds = sw.dataset(model, region, region_dir, days=near, stride_s=STRIDE_S, forecast_targets=False)
+        if a.prepared:                    # the same days, windowed every minute
+            cfg = sw.data_config(model, region, Path(a.prepared) / region)
+            cfg = dataclasses.replace(cfg, window=dataclasses.replace(cfg.window, stride_s=60))
+            ds, every = sw.WindowDataset(cfg, "all", in_memory=False, only=near, stride_s=60), 60
+        else:
+            ds, every = sw.dataset(model, region, region_dir, days=near, stride_s=300, forecast_targets=False), 300
         by_cutoff = {float(ds.t0[r[K - 1]]) + 900: i for i, r in enumerate(ds.samples)}
-        h = hour(ds, by_cutoff, start)
+        h = hour(ds, by_cutoff, start, every)
         loc = datetime.fromtimestamp(start, timezone.utc).astimezone(tz)
         h["label"] = f"{loc:%a %b} {loc.day} · {loc:%-I:%M %p}".replace("AM", "am").replace("PM", "pm")
         h["utc"] = datetime.fromtimestamp(start, timezone.utc).strftime("%Y-%m-%d %H:%M")

@@ -166,8 +166,8 @@ actually did:
 <p align="center"><img src="docs/assets/forecast_map.png" width="640" alt="Seattle traffic with 15-minute forecasts and actual paths"></p>
 
 The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the two busiest hours of the test
-month at each airport, with a forecast every 5 minutes for every airborne aircraft; `scripts/build_replay.py`
-runs the model and writes that data.
+month at each airport, with a forecast every minute for every airborne aircraft, each marked right or wrong as it
+comes due; `scripts/build_replay.py` runs the model and writes that data.
 
 ## Research preview
 

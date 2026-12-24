@@ -152,6 +152,8 @@ pre code{background:none;padding:0}
 .seg button[aria-pressed=true]{background:var(--hot);color:#11131c}
 .rp-hz{align-items:center;margin-left:auto}.rp-hz span{font-size:13px;color:var(--soft);padding:0 8px 0 12px}.rp-hz button{padding:0 12px}
 @media(max-width:900px){.rp-hz{margin-left:0}}
+.seg button{white-space:nowrap}
+@media(max-width:600px){.rp-hz span{display:none}}
 select{font:inherit;font-size:14.5px;min-height:44px;padding:0 34px 0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a2a8bc' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);appearance:none;cursor:pointer}
 select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-map{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
@@ -260,7 +262,7 @@ footer h3{font-size:15px;color:var(--ink)}
         <button data-region="sea" aria-pressed="true">Seattle</button><button data-region="bos" aria-pressed="false">Boston</button><button data-region="hnl" aria-pressed="false">Honolulu</button>
       </div>
       <select class="rp-hour" aria-label="Busy hour"></select>
-      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="true">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
+      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="0" aria-pressed="false">1 min</button><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="true">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
     </div>
     <div class="rp">
       <div>
@@ -298,7 +300,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every 5 minutes; the map shows one forecast every 5, 10 or 15 minutes so that each one plays out in full. The table counts every forecast the model issued this hour. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
+        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every minute; the map shows one forecast every 1, 5, 10 or 15 minutes, as far ahead as it draws, so that each one plays out in full. The table counts every forecast the model issued this hour. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>
