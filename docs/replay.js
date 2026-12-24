@@ -17,7 +17,7 @@ const cache = {};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
-let half = 40, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 3, tolNm = 3;
+let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 3, tolNm = 3;
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
 const every = () => Math.max(1, Math.round(MIN[hz] * 60 / (hour.cutoffs[1] - hour.cutoffs[0])));   // cutoffs between forecasts shown
@@ -84,9 +84,18 @@ function cutoffIndex() {
 }
 
 /* ---------- drawing ---------- */
-const sx = (x) => W / 2 + x / half * Math.min(W, Hh) / 2;
-const sy = (y) => Hh / 2 - y / half * Math.min(W, Hh) / 2;
+// the view: centre (cx, cy) km and half the shorter side in km
 const km2px = () => Math.min(W, Hh) / 2 / half;
+const sx = (x) => W / 2 + (x - cx) * km2px();
+const sy = (y) => Hh / 2 - (y - cy) * km2px();
+const ux = (X) => cx + (X - W / 2) / km2px();
+const uy = (Y) => cy - (Y - Hh / 2) / km2px();
+function zoomAt(f, X = W / 2, Y = Hh / 2) {             // zoom by f, keeping the point under (X, Y) still
+  const x = ux(X), y = uy(Y);
+  half = Math.min(90, Math.max(6, half / f));
+  cx = x - (X - W / 2) / km2px(); cy = y + (Y - Hh / 2) / km2px();
+  draw();
+}
 
 function resize() {
   const r = canvas.getBoundingClientRect();
@@ -126,7 +135,7 @@ function drawBase() {
   for (const r of D.runways) { ctx.beginPath(); ctx.moveTo(sx(r[0] / 100), sy(r[1] / 100)); ctx.lineTo(sx(r[2] / 100), sy(r[3] / 100)); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
   ctx.font = '600 12px "JetBrains Mono", monospace'; ctx.fillStyle = colors.ink;
-  ctx.fillText(D.icao, sx(0) + 14, sy(0) + 22);
+  for (const p of D.airports || [{icao: D.icao, x: 0, y: 0}]) ctx.fillText(p.icao, sx(p.x / 100) + 14, sy(p.y / 100) + 22);
 }
 
 function glyph(p, hd, size, fill, ring) {
@@ -260,9 +269,9 @@ function hud(j, c, fc) {
   $('[data-v=issued]').textContent = c == null ? '–' : fmtClock(c);
   $('[data-v=next]').textContent = next == null ? 'end of the hour' : `in ${Math.floor(next / 60)}:${String(Math.floor(next % 60)).padStart(2, '0')}`;
   accuracy();
-  const pct = (T - hour.cutoffs[0]) / (hour.end - hour.cutoffs[0]) * 100;
-  $('.rp-progress i').style.width = `${Math.max(0, Math.min(100, pct))}%`;
-  $('.rp-scrub').value = Math.round(T);
+  const pct = (T - hour.cutoffs[0]) / (hour.end - hour.cutoffs[0]) * 100, sc = $('.rp-scrub');
+  sc.value = Math.round(T); sc.style.setProperty('--p', `${Math.max(0, Math.min(100, pct))}%`);
+  sc.setAttribute('aria-valuetext', fmtClock(T, 's'));
   card(fc, c);
 }
 
@@ -323,7 +332,12 @@ async function pick(region, h = 0) {
   }).join('');
   s.value = h;
   const sc = $('.rp-scrub'); sc.min = hour.cutoffs[0]; sc.max = hour.end;
-  $('.rp-name').textContent = `${D.name} · ${D.icao}`;
+  $('.rp-name').textContent = `${D.name} · ${(D.airports || [{icao: D.icao}]).map((p) => p.icao).join(' ')}`;
+  $('.rp-held').innerHTML = D.held_out === 'date'
+    ? '<b>Held out by date.</b> The Bay Area was one of the training regions, but training skipped these days: the test month, 14 Nov to 13 Dec 2026.'
+    : '<b>Held out by airspace.</b> The model never trained on any traffic inside this airport\'s circle.';
+  $('.rp-t0').textContent = fmtClockAt(hour, hour.cutoffs[0]); $('.rp-t1').textContent = fmtClockAt(hour, hour.end);
+  cx = cy = 0; half = 40;
   root.classList.remove('loading');
   draw();
 }
@@ -341,6 +355,20 @@ $('.rp-hour').addEventListener('change', (e) => pick(D.region, +e.target.value))
 $('.rp-play').addEventListener('click', () => setPlaying(!playing));
 $('.rp-speed').addEventListener('change', (e) => { speed = +e.target.value; });
 $('.rp-scrub').addEventListener('input', (e) => { T = +e.target.value; draw(); });
+const seek = (ds) => { T = Math.max(hour.cutoffs[0], Math.min(hour.end, T + ds)); lastHud = ''; draw(); };
+$('[data-seek=back]').addEventListener('click', () => seek(-60));
+$('[data-seek=fwd]').addEventListener('click', () => seek(60));
+root.addEventListener('keydown', (e) => {
+  if (!hour || e.target.matches('select, input[type=checkbox]') || e.altKey || e.ctrlKey || e.metaKey) return;
+  const k = e.key, pan = half * 0.15;
+  const act = {' ': () => setPlaying(!playing), k: () => setPlaying(!playing),
+    ArrowLeft: () => seek(e.shiftKey ? -300 : -60), ArrowRight: () => seek(e.shiftKey ? 300 : 60),
+    ArrowUp: () => { cy += pan; draw(); }, ArrowDown: () => { cy -= pan; draw(); },
+    '+': () => zoomAt(1.4), '=': () => zoomAt(1.4), '-': () => zoomAt(1 / 1.4), '0': () => { cx = cy = 0; half = 40; draw(); }}[k];
+  if (!act || (k === ' ' && e.target.matches('button'))) return;
+  if (e.target.matches('input[type=range]') && k.startsWith('Arrow') && !k.endsWith('Up') && !k.endsWith('Down')) return;
+  e.preventDefault(); act();
+});
 $('[data-t=actual]').addEventListener('change', (e) => { showActual = e.target.checked; draw(); });
 $('[data-t=straight]').addEventListener('change', (e) => { showStraight = e.target.checked; draw(); });
 root.querySelectorAll('[data-hz]').forEach((b) => b.addEventListener('click', () => {
@@ -353,8 +381,25 @@ root.querySelectorAll('[data-tol]').forEach((b) => b.addEventListener('click', (
   root.querySelectorAll('[data-tol]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
   draw();
 }));
-$('[data-z=in]').addEventListener('click', () => { half = Math.max(15, half / 1.4); draw(); });
-$('[data-z=out]').addEventListener('click', () => { half = Math.min(80, half * 1.4); draw(); });
+$('[data-z=in]').addEventListener('click', () => zoomAt(1.4));
+$('[data-z=out]').addEventListener('click', () => zoomAt(1 / 1.4));
+$('[data-z=home]').addEventListener('click', () => { cx = cy = 0; half = 40; draw(); });
+
+// pan with a drag, zoom with the wheel, a pinch or a double-click
+const pointers = new Map();
+let drag = null, moved = false, pinch = null;
+const local = (e) => { const r = canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+canvas.addEventListener('pointerdown', (e) => {
+  canvas.setPointerCapture(e.pointerId);
+  pointers.set(e.pointerId, local(e));
+  moved = false;
+  if (pointers.size === 1) drag = {p: local(e), cx, cy};
+  if (pointers.size === 2) { const [a, b] = [...pointers.values()]; pinch = {d: Math.hypot(a[0] - b[0], a[1] - b[1]), half}; drag = null; }
+});
+canvas.addEventListener('pointerup', (e) => { pointers.delete(e.pointerId); if (pointers.size < 2) pinch = null; if (!pointers.size) { drag = null; canvas.classList.remove('grab'); } });
+canvas.addEventListener('pointercancel', (e) => { pointers.delete(e.pointerId); pinch = null; drag = null; });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); const [X, Y] = local(e); zoomAt(Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0015)), X, Y); }, {passive: false});
+canvas.addEventListener('dblclick', (e) => { const [X, Y] = local(e); zoomAt(1.6, X, Y); });
 
 function nearest(e) {
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
@@ -364,8 +409,20 @@ function nearest(e) {
 }
 canvas.addEventListener('pointermove', (e) => {
   if (!hour) return;
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, local(e));
+  if (pinch && pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    zoomAt(pinch.half / half * d / pinch.d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); moved = true; return;
+  }
+  if (drag) {
+    const [X, Y] = local(e), dx = X - drag.p[0], dy = Y - drag.p[1];
+    if (moved || Math.hypot(dx, dy) > 4) {
+      moved = true; canvas.classList.add('grab'); tip.hidden = true;
+      cx = drag.cx - dx / km2px(); cy = drag.cy + dy / km2px(); draw(); return;
+    }
+  }
   const [i, mx, my] = nearest(e);
-  hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : 'default';
+  hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : '';
   if (i >= 0) {
     const q = at(hour.tracks[i], T);
     tip.hidden = false; tip.textContent = `${hour.tracks[i].id.toUpperCase()} · ${Math.round(q[2] / 100) * 100} ft`;
@@ -374,7 +431,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (!playing) draw();
 });
 canvas.addEventListener('pointerleave', () => { hover = -1; tip.hidden = true; if (!playing) draw(); });
-canvas.addEventListener('click', (e) => { if (!hour) return; const [i] = nearest(e); sel = i === sel ? -1 : i; lastHud = ''; draw(); });
+canvas.addEventListener('click', (e) => { if (!hour || moved) return; const [i] = nearest(e); sel = i === sel ? -1 : i; lastHud = ''; draw(); });
 
 new ResizeObserver(resize).observe(canvas);
 new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(root);

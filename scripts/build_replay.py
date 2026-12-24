@@ -3,6 +3,12 @@
     python scripts/build_replay.py                       # every test region, two busy hours each
     python scripts/build_replay.py --region sea --device cuda
     python scripts/build_replay.py --prepared data/replay-1min/prepared      # a forecast every minute
+    python scripts/build_replay.py --region bay_area --data data/replay-5min/prepared --prepared data/replay-1min/prepared
+
+Seattle, Boston and Honolulu are held out by airspace: the model never trained on them. The San Francisco Bay
+(bay_area: SFO, OAK and SJC) was a training region; its test month is held out by date, like every region's.
+Its shards are not in the published dataset: --data points at shards of its test month (python -m
+skywatch.preprocess on the raw files, with the release's settings) for the busy-hour search.
 
 The published test shards are windowed every 5 minutes, so by default the model forecasts every 5 minutes.
 --prepared points at shards of the same days windowed every minute (python -m skywatch.preprocess with
@@ -38,13 +44,17 @@ from skywatch.data.window import F
 
 ROOT = Path(__file__).resolve().parents[1]
 NE = "https://raw.githubusercontent.com/nvkelso/natural-earth-vector/master/geojson/{}.geojson"
-NAMES = {"sea": "Seattle–Tacoma", "bos": "Boston Logan", "hnl": "Honolulu"}
+NAMES = {"sea": "Seattle–Tacoma", "bos": "Boston Logan", "hnl": "Honolulu", "bay_area": "San Francisco Bay"}
+HELD_OUT = {"bay_area": "date"}                     # the rest: "airspace"
 EXTENT_KM = 70.0          # the busy-hour count and the outlines cover this half-width
 TRACK_STEP_S = 20
 TRACK_S = 300             # tracks are read from the cutoffs 5 minutes apart
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-ap.add_argument("--region", choices=hub.REGIONS, action="append", help="default: every test region")
+ap.add_argument("--region", choices=[*hub.REGIONS, "bay_area"], action="append",
+                help="default: the test regions in the published dataset")
+ap.add_argument("--data", help="folder of <region>/ shards of the test month, windowed every 5 minutes "
+                               "(default: the published dataset)")
 ap.add_argument("--hours", type=int, default=2, help="busy hours per region, on different days")
 ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
 ap.add_argument("--cache", default=str(ROOT / "data" / "natural-earth"))
@@ -121,11 +131,11 @@ def outlines(ref: tuple[float, float]) -> list[list[int]]:
     return out
 
 
-def runways(apt: config.Airport) -> list[list[int]]:
-    """Each runway as [x0, y0, x1, y1] in 10 m units, from its start along its true heading."""
+def runways(apt: config.Airport, ref: tuple[float, float]) -> list[list[int]]:
+    """Each runway as [x0, y0, x1, y1] in 10 m units from ref, from its start along its true heading."""
     out = []
     for r in apt.runways:
-        x0, y0 = (v / 1000 for v in config.enu(r.lat, r.lon, apt.lat, apt.lon))
+        x0, y0 = (v / 1000 for v in config.enu(r.lat, r.lon, *ref))
         km, h = r.length_ft * 0.0003048, math.radians(r.heading)
         out.append([round(v * 100) for v in (x0, y0, x0 + km * math.sin(h), y0 + km * math.cos(h))])
     return out
@@ -189,7 +199,7 @@ out_dir.mkdir(parents=True, exist_ok=True)
 for region in a.region or hub.REGIONS:
     reg = sw.region(region)
     apt = reg.airports[0]
-    region_dir = hub.download_data(region, days)
+    region_dir = Path(a.data) / region if a.data else hub.download_data(region, days)
     scan = sw.dataset(model, region, region_dir, days=days, forecast_targets=False)
     starts = busy_hours(scan)
     hours = []
@@ -214,7 +224,10 @@ for region in a.region or hub.REGIONS:
               f"{sum(map(len, h['forecasts']))} forecasts")
     doc = {"region": region, "name": NAMES[region], "icao": apt.icao, "timezone": reg.timezone, "units": {"xy": "10 m", "alt": "100 ft"},
            "track_step_s": TRACK_STEP_S, "horizons_min": list(sw.HORIZONS_MIN), "extent_km": EXTENT_KM,
-           "runways": runways(apt), "outlines": outlines(reg.ref), "hours": hours,
+           "held_out": HELD_OUT.get(region, "airspace"),
+           "airports": [{"icao": p.icao, "x": round(config.enu(p.lat, p.lon, *reg.ref)[0] / 10),
+                         "y": round(config.enu(p.lat, p.lon, *reg.ref)[1] / 10)} for p in reg.airports],
+           "runways": [r for p in reg.airports for r in runways(p, reg.ref)], "outlines": outlines(reg.ref), "hours": hours,
            "model": "vselvarajijay/skywatch-1"}
     path = out_dir / f"{region}.json"
     path.write_text(json.dumps(doc, separators=(",", ":")))
