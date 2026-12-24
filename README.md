@@ -211,7 +211,8 @@ skywatch/            the package: model, data pipeline, inference API, Hub downl
   preprocess.py      raw ADS-B + METAR to shards
   configs/           airports (from OurAirports) and the regions the model knows
 examples/            quickstart.py, evaluate.py, forecast_map.py, data_sea.yaml
-scripts/             download_data.py; build_replay.py and build_sim_forecasts.py (data for the site and the sim)
+scripts/             download_data.py; build_replay.py and build_sim_forecasts.py (data for the site and the sim);
+                     score_turns.py (error on turning and straight flight)
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change
 docs/                the project site (GitHub Pages): the data, the encoder and how it was trained
@@ -228,7 +229,9 @@ pytest -q
 - Coverage comes from volunteer receivers. It is thinner at low altitude, on the ground and at small fields,
   and aircraft without ADS-B are missing.
 - Inputs are surveillance only: no flight plans, clearances, schedules or radio.
-- Known weak spots: arrivals 15 minutes out (many have landed by then) and aircraft on the ground at new
+- Turns are the weakest airborne case, above all ones that have not started yet. The project site has the
+  [numbers, likely causes and ideas for fixing it](https://vselvarajijay.github.io/skywatch/#issues).
+- Other known weak spots: arrivals 15 minutes out (many have landed by then) and aircraft on the ground at new
   airports. See the model card.
 
 ## License

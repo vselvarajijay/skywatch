@@ -42,10 +42,10 @@ code{background:var(--panel2);padding:.1em .35em;border-radius:4px;overflow-wrap
 /* top bar */
 .bar{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
 .bar .wrap{display:flex;align-items:center;gap:18px;height:58px}
-.brand{font-family:"Space Grotesk";font-weight:700;font-size:21px;color:var(--ink);text-decoration:none;letter-spacing:-.02em}
+.brand{flex:none;font-family:"Space Grotesk";font-weight:700;font-size:21px;color:var(--ink);text-decoration:none;letter-spacing:-.02em}
 .pill{font-family:"JetBrains Mono",monospace;font-size:11.5px;color:var(--hotink);border:1px dashed var(--hot);border-radius:99px;padding:2px 9px;white-space:nowrap}
 .bar nav{margin-left:auto;display:flex;gap:4px;overflow-x:auto;scrollbar-width:none}
-.bar nav a{color:var(--soft);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px;white-space:nowrap}
+.bar nav a{flex:none;color:var(--soft);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:8px;white-space:nowrap}
 .bar nav a:hover,.bar nav a.on{color:var(--ink);background:var(--panel2)}
 @media(max-width:720px){.bar .pill{display:none}}
 
@@ -89,6 +89,8 @@ th,td{text-align:left;padding:11px 12px;border-bottom:1px solid var(--line);vert
 th{font-weight:600;font-size:13px;color:var(--soft);text-transform:uppercase;letter-spacing:.04em}
 td.n,th.n{text-align:right;white-space:nowrap}
 .good{color:var(--hotink);font-weight:600}
+.turns td:first-child{white-space:nowrap}
+@media(max-width:600px){.turns .line{display:none}.turns th,.turns td{padding:10px 6px}.turns th{white-space:normal}}
 ul.tight{padding-left:1.15em;margin:.3em 0 0}ul.tight li{margin:.35em 0}
 dl.defs{display:grid;grid-template-columns:minmax(120px,max-content) minmax(0,1fr);gap:10px 22px;margin:0}
 dl.defs dt{font-weight:600}dl.defs dd{margin:0;color:var(--soft)}
@@ -224,7 +226,7 @@ footer h3{font-size:15px;color:var(--ink)}
 <div class="bar"><div class="wrap">
   <a class="brand" href="#top">skywatch</a><span class="pill">research preview</span>
   <nav aria-label="Sections">
-    <a href="#replay">Replay</a><a href="#data">Data</a><a href="#encoder">Encoder</a><a href="#training">Training</a><a href="#results">Results</a><a href="#use">Use it</a><a href="sim/">Sim</a>
+    <a href="#replay">Replay</a><a href="#data">Data</a><a href="#encoder">Encoder</a><a href="#training">Training</a><a href="#results">Results</a><a href="#issues">Known issues</a><a href="#use">Use it</a><a href="sim/">Sim</a>
   </nav>
 </div></div>
 
@@ -253,7 +255,7 @@ footer h3{font-size:15px;color:var(--ink)}
     <div class="stat"><b>0</b><span>airport names, runway layouts or procedures in the inputs</span></div>
     <div class="stat"><b>3</b><span>airports held out entirely: Seattle, Boston and Honolulu</span></div>
   </div>
-  <p class="notice"><b>Research preview.</b> This is an early checkpoint. It is not for flight, air traffic control or any safety use, and weights, results and interfaces can change without notice.</p>
+  <p class="notice"><b>Research preview.</b> This is an early checkpoint. It is not for flight, air traffic control or any safety use, and weights, results and interfaces can change without notice. Its weakest spot today is turns: see <a href="#issues">known issues</a>.</p>
 </div>
 
 <!-- ================= REPLAY ================= -->
@@ -621,16 +623,57 @@ footer h3{font-size:15px;color:var(--ink)}
       <li>The final score on the 61 reserved days has not been run.</li>
       <li>Anomaly detection is a natural next use, but it has not been evaluated on this checkpoint.</li></ul></div>
     <div class="card"><span class="tag">Limitations</span><h3>Where it falls short</h3><ul class="tight soft">
+      <li>Turns, above all ones that have not started yet: see <a href="#issues">known issues</a>.</li>
       <li>Traffic counts transfer less well than motion: gradient boosting on raw counts still beats the count probe at two of the three held-out airports.</li>
       <li>One minute ahead, it barely beats a straight line at Seattle.</li>
       <li>Data comes from volunteer receivers, so coverage is thinner at low altitude, on the ground and at small fields. It sees no flight plans, clearances or radio.</li></ul></div>
   </div>
 </div></section>
 
-<!-- ================= USE ================= -->
-<section id="use"><div class="wrap">
+<!-- ================= KNOWN ISSUES ================= -->
+<section id="issues"><div class="wrap">
   <div class="sec-head">
-    <span class="kicker">05 · Use it</span>
+    <span class="kicker">05 · Known issues</span>
+    <h2>It struggles with turns</h2>
+    <p class="lede">Skywatch-1 does best with aircraft that keep going the way they are going. When one turns in the next few minutes, the forecast is often well off. <b>Five minutes ahead, the typical miss is 1.2 nm for an aircraft that stays straight and 3.6 nm for one that is about to turn.</b></p>
+  </div>
+  <div class="card scroll" style="padding:6px 8px">
+    <table class="turns">
+      <thead><tr><th>Ahead</th><th class="n">Stays straight</th><th class="n line">straight line</th><th class="n">Turns later</th><th class="n line">straight line</th><th class="n">Already turning</th><th class="n line">straight line</th></tr></thead>
+      <tbody>
+        <tr><td>1 min</td><td class="n">0.1 nm</td><td class="n soft line">0.1 nm</td><td class="n good">0.8 nm</td><td class="n soft line">1.2 nm</td><td class="n">0.4 nm</td><td class="n soft line">0.5 nm</td></tr>
+        <tr><td>2 min</td><td class="n">0.3 nm</td><td class="n soft line">0.2 nm</td><td class="n good">1.6 nm</td><td class="n soft line">2.7 nm</td><td class="n">1.1 nm</td><td class="n soft line">1.7 nm</td></tr>
+        <tr><td>5 min</td><td class="n">1.2 nm</td><td class="n soft line">0.6 nm</td><td class="n good">3.6 nm</td><td class="n soft line">6.8 nm</td><td class="n">3.0 nm</td><td class="n soft line">6.6 nm</td></tr>
+        <tr><td>10 min</td><td class="n">3.5 nm</td><td class="n soft line">1.0 nm</td><td class="n good">6.5 nm</td><td class="n soft line">13.7 nm</td><td class="n">5.7 nm</td><td class="n soft line">13.7 nm</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="soft" style="max-width:86ch;margin-top:14px;font-size:15px">Median error over six busy test-month hours at Seattle, Boston and Honolulu, for aircraft tracked in the air up to each horizon. &ldquo;Turns later&rdquo; means the heading had not started to swing but then changed by 30° or more. Turns are most of the job here: 65% of the 5-minute forecasts involve one. The model still beats a straight line on them by a wide margin, and gives some accuracy away on aircraft that never turn. To reproduce, run <code>scripts/score_turns.py</code>.</p>
+  <p><a href="sim/?flight=acfc6b&amp;t=7690&amp;view=map">See a missed turn in Skywatch Sim</a>: a departure from San Francisco, bound for Monterey.</p>
+
+  <h3 style="margin-top:34px">Why we think it happens</h3>
+  <div class="grid2">
+    <div class="card"><span class="tag">Before the turn</span><h3>Little says a turn is coming</h3><p class="soft">A turn onto final or after takeoff usually does not show in the track until it begins. What would give it away is the runway, the procedure, the destination, or where the aircraft ahead turned. The first three are not inputs. The last two hours of traffic reach the forecast only as a summary of the whole airspace, so an aircraft cannot look up where the one before it turned.</p></div>
+    <div class="card"><span class="tag">During the turn</span><h3>One best guess blends the options</h3><p class="soft">The main forecast is a single point at each horizon. When an aircraft could turn or carry on, that point tends to land in between: slightly bent, and wrong either way. The model also gives five alternative positions at 5, 10 and 15 minutes, but none at 1 and 2, and the maps on this site do not show them.</p></div>
+  </div>
+
+  <h3 style="margin-top:34px">Ideas for fixing it</h3>
+  <p class="soft" style="max-width:76ch">None of these is in the released model, and none has been tested yet.</p>
+  <div class="grid3">
+    <div class="card"><span class="tag">Measure</span><h3>Score turns on their own</h3><p class="soft">Report &ldquo;about to turn&rdquo; and &ldquo;already turning&rdquo; separately in every evaluation. Add heading error, distance from the path flown, and how close the best of the five alternatives came.</p></div>
+    <div class="card"><span class="tag">Output</span><h3>Predict paths, not just points</h3><p class="soft">Forecast turn rate and acceleration minute by minute and add them up into a path, so a turn comes out as an arc. Offer alternative paths at 1 and 2 minutes too.</p></div>
+    <div class="card"><span class="tag">Training</span><h3>Put more weight on turns</h3><p class="soft">Weight or resample training examples by how much the heading changes. We expect the existing two years to hold enough turns, but have not counted them. Rarer cases, such as go-arounds and holding, may need more days.</p></div>
+    <div class="card"><span class="tag">Context</span><h3>Follow the aircraft ahead</h3><p class="soft">Let each aircraft attend to the recent tracks of others on the same approach or departure. They tend to turn in the same places, and this needs no airport map.</p></div>
+    <div class="card"><span class="tag">Inputs</span><h3>Say where the runways are</h3><p class="soft">Give runway ends and headings relative to each aircraft, and which runways are in use. Relative geometry should still carry over to airports the model has not seen.</p></div>
+    <div class="card"><span class="tag">Inputs</span><h3>Aircraft type and destination</h3><p class="soft">Type and speed help set how tight a turn is. Origin and destination hint at which way a departure will go.</p></div>
+  </div>
+  <p class="soft" style="margin-top:22px">Seen another kind of miss, or have a better idea? <a href="https://github.com/vselvarajijay/skywatch/issues/new/choose">Open an issue</a>.</p>
+</div></section>
+
+<!-- ================= USE ================= -->
+<section id="use" class="alt"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">06 · Use it</span>
     <h2>Run it in a few minutes</h2>
     <p class="lede">Python 3.10 or later; a GPU is optional. The first run downloads the weights (189 MB) and one day of Seattle traffic (35 MB).</p>
   </div>
