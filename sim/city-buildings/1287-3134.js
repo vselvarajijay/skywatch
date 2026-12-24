@@ -1,0 +1,1 @@
+window.bayCityTileData("1287-3134","H4sIAAAAAAAAE+PnqpVgYWBg4GFgYGTpYD0gxaVTKcGuDeZeMp2kJ28nzq1gD+YGLDLjUVfh4tZgB/H2mc/REmdgFJZg4AMawQEz4prpNfkmRnEer3oJEJ9tnmybHLuFOTsDOzcjmyEXSMkygzNytqoK+jZqYB19sg/kzLi4TYw5wdx3UscUOeyVWFgdILLmb8QZzFQZmUy5QcatkjlnKsPMJMDDyCKlygZWcUtwjxiTkjATsyI/V40EE9AhnCDhc+wzLLn81Fk4fcGqjnE+s+FlYtXkYwQAsmBI9/IAAAA=");

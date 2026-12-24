@@ -1,0 +1,55 @@
+name: pages
+
+# Publishes the project site: docs/ at the root and the flight replay in sim/ at /sim/.
+# The replay's 77 MB observation archive is not kept in this repo; it is fetched from the
+# flight-path-sim repository at a pinned commit and checked against its SHA-256.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "sim/**"
+      - ".github/workflows/pages.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+env:
+  ARCHIVE_URL: https://github.com/vselvarajijay/flight-path-sim/raw/a5a2f993cae987acbc6240a85b8c5180a7ff7c0a/bay-airspace-data.zip
+  ARCHIVE_SHA256: a55738a3fcbd6b964521f9f134a126d894c3aa6b8202f555494ed073e96eaf2f
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble the site
+        run: |
+          mkdir -p _site/sim
+          cp -r docs/. _site/
+          cp -r sim/index.html sim/ual916.html sim/src sim/city-buildings sim/data _site/sim/
+          curl -fsSL -o _site/sim/bay-airspace-data.zip "$ARCHIVE_URL"
+          echo "$ARCHIVE_SHA256  _site/sim/bay-airspace-data.zip" | sha256sum -c -
+          du -sh _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

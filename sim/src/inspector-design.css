@@ -1,0 +1,118 @@
+/* The surface diagram, route details and telemetry share the map's quiet palette. */
+.at-inspector {
+  --inspector-rule: #303534;
+  --inspector-muted: #a1aaa7;
+  --inspector-gutter: clamp(16px,1.4vw,23px);
+  padding: 0 var(--inspector-gutter);
+  color: #f0f3f1;
+  background: #141716;
+  scrollbar-color: #424b47 transparent;
+}
+.at-field-context { padding: 17px 0 20px }
+.at-field-hero {
+  display: flex;
+  min-height: 108px;
+  gap: 7px;
+  margin: 0;
+}
+.at-field-identity { flex: 1 1 auto }
+.at-field-identity .at-section-label {
+  display: block;
+  margin: 0 0 9px;
+  color: #a6aea9;
+  font: 570 10px/1.3 Geist,system-ui,sans-serif;
+  letter-spacing: .1em;
+}
+.at-field-hero h2 {
+  font: 540 clamp(42px,3.35vw,53px)/.96 Geist,system-ui,sans-serif;
+  letter-spacing: -.07em;
+  overflow-wrap: anywhere;
+}
+#bf-field-diagram {
+  width: 54%; max-width: 172px; height: auto; aspect-ratio: 150 / 98;
+  color: #c1f5d7;
+  background-color: #15201b;
+  background-image: linear-gradient(90deg,#81bc9810 1px,transparent 1px),
+                    linear-gradient(#81bc9810 1px,transparent 1px);
+  background-size: 12px 12px;
+  border: 1px solid #34443b; border-radius: 6px;
+}
+.at-field-surfaces { stroke-linejoin: round; stroke-linecap: round }
+#bf-field-apron { fill: #344a3d }
+#bf-field-taxiway { fill: #4c6a57; stroke: #64846e; stroke-width: .16 }
+#bf-field-taxiway-line { stroke: #688d75; stroke-width: .62 }
+#bf-field-buildings { fill: #819888; stroke: #a9bdae; stroke-width: .28 }
+#bf-field-pavement { fill: #627f6a; stroke: #a0ccad; stroke-width: .35 }
+.at-field-north { color: #a9bcaf; fill: currentColor; font: 600 7px var(--mono) }
+#bf-field-name { max-width: none; margin: 10px 0 0; font-size: 16px; font-weight: 540; letter-spacing: -.028em; color: #e3e7e4 }
+#bf-field-position { margin-top: 5px; font: 10px/1.45 var(--mono); color: var(--inspector-muted); word-spacing: .08em }
+#bf-tower-view {
+  min-height: 35px; padding: 8px 10px; margin-top: 15px;
+  border-color: #354239; background: #202923; color: #d4efdd; border-radius: 6px;
+}
+#bf-tower-view svg:first-child { color: #9cdbb7 }
+#bf-tower-view svg:last-child { width: 12px; height: 12px }
+#bf-tower-view:hover { background: #2b392f; border-color: #65836e }
+
+#bay-flight-replay .atm-panel, .at-traffic-summary { border-top: 1px solid var(--inspector-rule); padding: 18px 0 }
+.atm-station h2, .at-traffic-summary h2 { color: #e8ede9; font: 570 16px/1.25 Geist,system-ui,sans-serif; letter-spacing: -.035em }
+#bf-wx-time { color: var(--inspector-muted); margin-top: 4px }
+.atm-report summary {
+  top: 17px; min-height: 24px; padding-inline: 8px;
+  color: #cbd3cd; background: #1c211e; border-color: #39403b;
+}
+#bf-wx.atm-readings {
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  align-items: stretch; gap: 0; margin: 15px 0 0;
+  border: 1px solid #2e3731; border-radius: 7px; background: #191e1b;
+}
+.atm-reading { padding: 10px 11px }
+.atm-reading:nth-child(even) { border-left: 1px solid #2e3731 }
+.atm-reading:nth-child(n+3) { border-top: 1px solid #2e3731 }
+.atm-reading dt { margin: 0 0 5px; color: #afb8b1; font-size: 11px }
+.atm-reading dd { color: #f0f4f0; font: 525 clamp(17px,1.48vw,23px)/1.16 Geist,system-ui,sans-serif; letter-spacing: -.045em }
+.atm-wind-cell { padding-right: 25px }
+.atm-wind-cell .atm-rose { top: 12px; right: 7px; width: 20px; height: 25px }
+.atm-reading .atm-meta { margin-top: 3px; color: #a6b1a9; font: 10px/1.4 var(--mono); letter-spacing: 0 }
+.atm-rim,.atm-ticks { stroke: #86988a }
+.atm-pointer,.atm-hub { fill: #b6eac8 }
+.atm-shaft,.atm-symbol { stroke: #b6eac8 }
+.at-traffic-summary h2 { margin-bottom: 12px }
+.at-traffic-strip { height: 4px; gap: 2px; margin: 0 0 8px; background: #282f2b }
+.at-count { grid-template-columns: 1fr; gap: 0; max-width: none }
+.at-count > span {
+  display: flex; align-items: center; gap: 8px; min-height: 29px;
+  color: #c3cbc5; font: 460 12px/1.2 Geist,system-ui,sans-serif; text-transform: capitalize;
+}
+.at-count > span + span { border-top: 1px solid #252c27 }
+.at-count i { width: 6px; height: 6px; margin: 0 }
+.at-count b { order: 1; margin-left: auto; font: 540 15px/1.2 var(--mono); letter-spacing: -.045em; color: #e5ebe6 }
+.at-count b::after { content: none }
+
+.at-detail { padding: 19px 0; border-bottom-color: var(--inspector-rule) }
+.at-detail .at-micro { font: 550 10px/1.35 var(--mono); letter-spacing: .055em }
+.at-detail h2 { margin-top: 11px; font: 550 35px/1 Geist,system-ui,sans-serif; letter-spacing: -.055em }
+.at-detail small { margin-top: 5px; color: #bac4bd; font-size: 12px }
+#bf-close { width: 28px; height: 28px; color: #c7d1c9; background: #252b27 }
+#bf-close:hover { background: #343d36 }
+.pilot-options { margin-top: 15px; border-color: #333d35; background: #0f1311 }
+#bf-selected .pilot-options button { min-height: 31px; font-size: 11px }
+#bf-selected .pilot-options button[aria-pressed=true] { background: #303c33; color: #e4f7e9 }
+.flight-route { padding: 13px; background: #19221c; border-color: #354337 }
+.flight-endpoint strong { font-size: 26px; font-weight: 530 }
+.flight-activity, .at-stats { border-color: var(--inspector-rule) }
+.flight-telemetry-head h3,.flight-activity h3 { font-size: 14px }
+.at-stats span,.flight-activity-grid span { color: #abb6ae; font-size: 11px }
+.at-stats b { font-weight: 500 }
+
+@media (min-width:761px) and (max-width:1049px) {
+  .at-inspector { gap: 0 26px }
+  #bay-flight-replay .atm-panel { border-top: 0 }
+  .at-traffic-summary .at-count { grid-template-columns: repeat(2,minmax(0,1fr)); column-gap: 25px }
+  .at-traffic-summary .at-count > span:nth-child(2) { border-top: 0 }
+}
+@media (max-width:760px) {
+  .at-field-hero { min-height: 90px }
+  #bf-field-diagram { width: 43%; max-width: 165px }
+  .atm-reading dd { font-size: 21px }
+}

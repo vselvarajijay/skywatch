@@ -1,0 +1,28 @@
+.at-sun { position:absolute; right:12px; bottom:11px; z-index:1; display:flex; align-items:center; gap:6px; height:27px; padding:0 8px; background:#0c100ff0; border:1px solid #414744; border-radius:5px; color:#d9ddda; pointer-events:none; font:500 10px/1 Geist,system-ui,sans-serif; font-variant-numeric:tabular-nums }
+.at-sun svg { width:17px; height:17px; flex:none; color:#d9cba7 }
+#bf-sun-pointer { transform-origin:12px 12px }
+#bf-sun-cloud { color:#b9c1bd; margin-left:2px; border-left:1px solid #424946; padding-left:7px }
+@media(max-width:540px) { .at-sun {right:8px; bottom:11px} #bf-sun-cloud {display:none} }
+.at-sun { pointer-events:auto; cursor:pointer }
+.at-sun:hover,.at-sun:focus-visible { border-color:#929d96 }
+.at-sun .night-readout { display:none }
+[data-light=night] .at-sun > svg:first-child,[data-light=night] .at-sun .day-readout,[data-light=night] #bf-sun-cloud { display:none }
+[data-light=night] .at-sun .night-readout { display:inline; color:#e9d2a8 }
+[data-light=night] .at-sun { bottom:23px; border-color:#695c49; background:#151719ef }
+.at-credit {position:absolute;bottom:4px;right:12px;font:9px/1.2 Geist,sans-serif;color:#c3c7c5;text-shadow:0 1px 3px #000;pointer-events:none}
+#bf-night-options {margin:0 0 6px 23px}
+#bf-night-options label {justify-content:space-between;font-size:11px;min-height:18px}
+#bf-night-intensity {width:100%;height:16px;margin:0;accent-color:#d2b381}
+#bf-north-up {border:1px solid #505859;background:#262c2e;color:#e8ebea;border-radius:4px;font:500 11px Geist,sans-serif;padding:4px 8px;margin:3px 0 5px;cursor:pointer}
+.at-field.at-fly-field {min-width:154px;max-width:245px;gap:3px}
+.at-fly-field > label {font:600 9px/1.25 var(--mono);text-transform:uppercase;letter-spacing:.09em;color:#cad7d1}
+.at-fly-input {display:flex;align-items:stretch;border:1px solid #45534d;border-radius:5px;background:#1a211e;min-width:0}
+.at-fly-input:focus-within {outline:1px solid #9ac7af;outline-offset:1px}
+.at-fly-input select {flex:1;min-width:0;width:0;color:#eaf0ed;background:transparent;padding:4px;font-size:12px}
+#bf-fly-current {display:grid;place-items:center;flex:none;width:28px;border:0;border-left:1px solid #46514a;border-radius:0 4px 4px 0;background:transparent;color:#bdd6c8;cursor:pointer}
+#bf-fly-current:hover,#bf-fly-current:focus-visible {background:#314038;color:white}
+#bf-fly-current svg {width:15px;height:15px}
+.at-flight-status {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+[data-flying]:not([data-flying=""]) .at-flight-status {width:auto;height:auto;clip-path:none;left:50%;bottom:11px;transform:translateX(-50%);z-index:2;font:500 11px/1.2 Geist,sans-serif;border:1px solid #46534c;background:#111815ee;color:#d9e9df;padding:7px 10px;border-radius:5px;pointer-events:none;max-width:47%;text-overflow:ellipsis}
+@media(min-width:1050px){.at-field.at-fly-field{width:clamp(190px,18vw,245px)}}
+@media(max-width:560px){.at-controls{grid-template-columns:minmax(0,1.22fr) minmax(0,.78fr)}.at-field.at-fly-field{min-width:0;max-width:none}.at-fly-input select{min-height:31px}#bf-fly-current{width:32px}[data-flying]:not([data-flying=""]) .at-flight-status{top:12px;bottom:auto;left:auto;right:8px;transform:none;max-width:43%}}

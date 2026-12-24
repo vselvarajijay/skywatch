@@ -1,0 +1,113 @@
+{
+  "station": "KIAD",
+  "startUTC": "2026-12-13T17:00:00Z",
+  "duration": 10800,
+  "source": "Iowa Environmental Mesonet ASOS / METAR archive",
+  "sourceURL": "https://mesonet.agron.iastate.edu/cgi-bin/request/asos.py?station=IAD&network=VA_ASOS&year1=2026&month1=12&day1=13&year2=2026&month2=12&day2=14&data=metar&data=tmpc&data=drct&data=sknt&data=vsby&tz=Etc%2FUTC&format=onlycomma&report_type=3&report_type=4",
+  "reports": [
+    {
+      "sec": -480,
+      "raw": "KIAD 131652Z 19012G18KT 10SM FEW075 FEW120 BKN250 12/01 A3033 RMK AO2 SLP270 T01220006 $",
+      "tempC": 12.22,
+      "windKt": 12.0,
+      "windDeg": 190.0,
+      "visibilityMi": 10.0,
+      "gustKt": 18,
+      "altimeterInHg": 30.33,
+      "clouds": [
+        {
+          "cover": "FEW",
+          "baseFtAGL": 7500
+        },
+        {
+          "cover": "FEW",
+          "baseFtAGL": 12000
+        },
+        {
+          "cover": "BKN",
+          "baseFtAGL": 25000
+        }
+      ]
+    },
+    {
+      "sec": 3120,
+      "raw": "KIAD 131752Z 19011KT 10SM SCT070 SCT130 BKN250 14/02 A3030 RMK AO2 SLP262 T01390017 10139 20017 58012 $",
+      "tempC": 13.89,
+      "windKt": 11.0,
+      "windDeg": 190.0,
+      "visibilityMi": 10.0,
+      "gustKt": null,
+      "altimeterInHg": 30.3,
+      "clouds": [
+        {
+          "cover": "SCT",
+          "baseFtAGL": 7000
+        },
+        {
+          "cover": "SCT",
+          "baseFtAGL": 13000
+        },
+        {
+          "cover": "BKN",
+          "baseFtAGL": 25000
+        }
+      ]
+    },
+    {
+      "sec": 6720,
+      "raw": "KIAD 131852Z 20011G19KT 10SM FEW060 SCT130 BKN180 BKN250 14/02 A3030 RMK AO2 SLP260 T01390017 $",
+      "tempC": 13.89,
+      "windKt": 11.0,
+      "windDeg": 200.0,
+      "visibilityMi": 10.0,
+      "gustKt": 19,
+      "altimeterInHg": 30.3,
+      "clouds": [
+        {
+          "cover": "FEW",
+          "baseFtAGL": 6000
+        },
+        {
+          "cover": "SCT",
+          "baseFtAGL": 13000
+        },
+        {
+          "cover": "BKN",
+          "baseFtAGL": 18000
+        },
+        {
+          "cover": "BKN",
+          "baseFtAGL": 25000
+        }
+      ]
+    },
+    {
+      "sec": 10320,
+      "raw": "KIAD 131952Z 19012G18KT 10SM FEW060 FEW130 SCT180 BKN250 14/03 A3030 RMK AO2 SLP262 T01390028 $",
+      "tempC": 13.89,
+      "windKt": 12.0,
+      "windDeg": 190.0,
+      "visibilityMi": 10.0,
+      "gustKt": 18,
+      "altimeterInHg": 30.3,
+      "clouds": [
+        {
+          "cover": "FEW",
+          "baseFtAGL": 6000
+        },
+        {
+          "cover": "FEW",
+          "baseFtAGL": 13000
+        },
+        {
+          "cover": "SCT",
+          "baseFtAGL": 18000
+        },
+        {
+          "cover": "BKN",
+          "baseFtAGL": 25000
+        }
+      ]
+    }
+  ]
+}

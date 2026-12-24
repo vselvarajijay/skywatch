@@ -1,8 +1,8 @@
 __pycache__/
 *.py[cod]
 *.egg-info/
-build/
-dist/
+/build/
+/dist/
 .venv/
 .pytest_cache/
 .ruff_cache/
@@ -15,3 +15,6 @@ dist/
 # secrets
 .env
 *.token
+
+# the replay archive is fetched at deploy time (see .github/workflows/pages.yml)
+/sim/bay-airspace-data.zip

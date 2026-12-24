@@ -1,0 +1,38 @@
+#bf-profile-label {
+  margin: 16px 0 9px;
+  color: #d2d5d3;
+  font: 580 10px/1.35 var(--mono);
+  letter-spacing: .025em;
+}
+.at-history { margin: 0; padding: 1px 0 0; }
+.at-history-grid {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) max-content;
+  align-items: stretch;
+  gap: 7px 9px;
+  padding: 5px 0 0 2px;
+}
+.at-plot { position: relative; height: 62px; min-width: 0; }
+#bf-profile {
+  display: block;
+  width: 100%; height: 100%;
+  overflow: visible; margin: 0;
+}
+.at-grid-lines, .at-grid-ticks { fill: none; stroke-width: 1; }
+.at-grid-lines { stroke: #444847; }
+.at-grid-ticks { stroke: #343735; stroke-dasharray: 2 4; }
+.at-plot-fill { fill: var(--detail-color, #8cf0c4); fill-opacity: .075; }
+#bf-profile-line { stroke: var(--detail-color, #8cf0c4); stroke-width: 1.8; }
+.at-last-report {
+  position: absolute; width: 6px; height: 6px; border-radius: 50%;
+  transform: translate(-50%,-50%); background: var(--detail-color, #8cf0c4);
+  box-shadow: 0 0 0 2px #101512;
+  pointer-events: none;
+}
+.at-y-axis, .at-x-axis {
+  display: flex; justify-content: space-between;
+  color: #b9bbba; font: 500 9px/1 var(--mono); font-variant-numeric: tabular-nums;
+}
+.at-y-axis { flex-direction: column; text-align: right; margin-block: -4px; }
+.at-x-axis { grid-column: 1; align-items: center; }
+.at-no-history { margin: 0; color: #b9bbba; font-size: 11px; }

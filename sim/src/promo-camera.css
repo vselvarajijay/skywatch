@@ -1,0 +1,8 @@
+/* The separate three-camera page owns the controls and shared transport. */
+#bf-ual916-promo:not([hidden]) { display:inline-block;margin:5px 0;color:#a4e3c9;font:520 12px/1.45 Geist,system-ui,sans-serif;text-underline-offset:3px; }
+html[data-promo-map], html[data-promo-map] body { margin:0; width:100%; height:100%; overflow:hidden; background:#10181b; }
+html[data-promo-map] :is(#bay-flight-replay, .at-body, .at-workspace, .at-stage) { display:contents; }
+html[data-promo-map] :is(.at-mast,.at-title,.at-rail,.at-inspector,.at-player,#bf-notes) { display:none; }
+html[data-promo-map] #bay-flight-replay .bf-map { position:fixed; inset:0; width:100%; height:100%; min-height:0; }
+html[data-promo-map] .bf-map > :not(#bf-basemap,#bf-map,#bf-fog-layer) { display:none!important; }
+html[data-promo-map] .bf-map { pointer-events:none; }

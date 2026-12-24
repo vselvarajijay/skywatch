@@ -1,0 +1,12 @@
+# Optional recording preparation stages. GDAL / its matching Python bindings
+# are supplied by the system or conda when preparing the basemap.
+h5py
+mapbox-vector-tile
+numpy
+orjson
+Pillow
+pmtiles
+pyproj
+pyshp
+scipy
+shapely>=2

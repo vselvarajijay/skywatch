@@ -13,6 +13,7 @@
 
 <p align="center">
   <a href="https://vselvarajijay.github.io/skywatch/">How it was built</a> ·
+  <a href="https://vselvarajijay.github.io/skywatch/sim/">Simulator</a> ·
   <a href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a> ·
   <a href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a> ·
   <a href="#quickstart">Quickstart</a> ·
@@ -208,6 +209,7 @@ scripts/             download_data.py
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change
 docs/                the project site (GitHub Pages): the data, the encoder and how it was trained
+sim/                 the browser flight replay, served at /sim/; the base for visualising evaluations
 ```
 
 ```bash

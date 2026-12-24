@@ -1,0 +1,58 @@
+/* shadcn/ui's Neutral dark palette. Traffic and weather colors encode data. */
+:root {
+  --background: oklch(.145 0 0);
+  --foreground: oklch(.985 0 0);
+  --card: oklch(.205 0 0);
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(.922 0 0);
+  --primary-foreground: var(--card);
+  --secondary: oklch(.269 0 0);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--secondary);
+  --muted-foreground: oklch(.708 0 0);
+  --accent: var(--secondary);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(.704 .191 22.216);
+  --border: oklch(1 0 0 / 12%);
+  --input: oklch(1 0 0 / 16%);
+  --ring: oklch(.708 0 0);
+  --panel: var(--card);
+  --raised: var(--secondary);
+}
+.at-mast { background:var(--background); border-color:var(--border) }
+.at-stage,.at-inspector,.at-rail,.at-player,#bf-iad-transit { background:var(--card); color:var(--card-foreground); border-color:var(--border) }
+.at-inspector { --inspector-rule:var(--border); --inspector-muted:var(--muted-foreground) }
+.at-rail,.at-player { --control-surface:var(--secondary); --control-border:var(--input) }
+.at-head-tools .at-dims,.pilot-options,.aircraft-modes { background:var(--background); border-color:var(--border) }
+.at-controls .at-field > label,.at-rate > label { color:var(--muted-foreground); font:520 10px/1.15 Geist,system-ui,sans-serif; letter-spacing:.025em }
+.at-controls .at-field [data-slot=native-select-wrapper],.at-popup-select [data-slot=native-select-wrapper] { width:100%;min-width:0 }
+.at-rail [data-slot=native-select-icon],.at-rate [data-slot=native-select-icon],.pilot-picker [data-slot=native-select-icon] { width:12px;height:12px;right:7px;opacity:.95 }
+.at-controls .at-field [data-slot=native-select-icon] { right:1px }
+.at-controls .at-field [data-slot=native-select] { height:22px;padding:0 17px 0 0; box-shadow:none; background-image:none }
+.at-head-tools [data-slot=native-select],.at-rate .at-speed,.pilot-picker [data-slot=native-select] { background-image:none;padding-right:23px }
+.at-head-tools select,.at-rate .at-speed,.at-layers > summary,.pilot-picker select { background-color:var(--secondary);color:var(--foreground);border-color:var(--input) }
+.at-controls #bf-fly-current,.at-nav #bf-search-open,.at-nav a { background:var(--secondary);color:var(--foreground);border-color:var(--border) }
+.at-nav #bf-search-open:hover,.at-controls #bf-fly-current:hover { background:color-mix(in oklab,var(--foreground) 8%,var(--accent));color:var(--accent-foreground) }
+.at-rail select option,.at-rail select optgroup,.at-rate select option {background:var(--popover);color:var(--popover-foreground)}
+.at-head-tools .at-dims button[aria-pressed=true],#bf-selected .pilot-options button[aria-pressed=true],.aircraft-modes button[aria-pressed=true] {background:var(--primary);color:var(--primary-foreground)}
+.at-play,.at-play:hover {background:var(--primary);color:var(--primary-foreground);border-color:var(--input)}
+.at-layers .at-pop,#bf-search,.aircraft-inspection,.bf-zoom,.at-angle { background:var(--popover); color:var(--popover-foreground);border-color:var(--input) }
+.at-nav #bf-search-open:focus-visible,#bay-flight-replay [data-slot=button]:focus-visible,#bay-flight-replay [data-slot=native-select]:focus-visible {outline:2px solid var(--ring);outline-offset:2px}
+#bf-iad-services button,.aircraft-side-view {background:var(--secondary);color:var(--foreground);border-color:var(--input)}
+#bf-iad-services button:hover,#bf-iad-services button[aria-pressed=true] {background:var(--accent);border-color:var(--ring)}
+#bf-iad-transit small,#bf-iad-lounge-state,.aircraft-overline {color:var(--muted-foreground)}
+.aircraft-stage {background:radial-gradient(ellipse at 53% 48%,#323332 0%,#252625 47%,#171817 92%)}
+@media (forced-colors:active){[data-slot=native-select-icon] {display:none}}
+.recording-choice select { color:var(--foreground);height:28px;padding:3px 25px 3px 8px;background:var(--secondary);border:1px solid var(--border);font-size:12px }
+.recording-choice [data-slot=native-select-icon] {width:12px;height:12px;right:7px;opacity:1}
+#bf-fog-jumps button:hover {background:var(--accent);border-color:var(--ring)}
+.recording-choice select {max-width:none}
+#bf-local-window,.at-clock small {white-space:nowrap}
+@media (max-width:370px) {
+  .at-byline {gap:5px}
+  .recording-choice select {font-size:11px}
+  .at-clock {display:grid;justify-items:start;gap:2px}
+  .at-clock strong {font-size:23px}
+}

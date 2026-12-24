@@ -1,0 +1,80 @@
+.at-nav #bf-search-open {
+  display:inline-flex; gap:9px; align-items:center; min-height:34px; padding:5px 9px;
+  border:1px solid #333a3b; border-radius:7px; color:#c3cfca; background:#151a1b;
+  text-decoration:none;
+}
+#bf-search-open kbd { margin-left:16px }
+#bf-search-open svg { width:15px; height:15px }
+.at-nav #bf-search-open:hover { background:#252828; border-color:#676d6b }
+#bf-search-open kbd, #bf-search kbd, #bf-search-close {
+  font:500 10px/1.4 var(--mono); color:#bfc5c2; border:1px solid #424845;
+  border-radius:4px; background:#202322; padding:1px 4px;
+}
+#bf-search {
+  position:fixed; inset: min(15svh,140px) 0 auto; width:min(540px,calc(100vw - 24px));
+  max-width:none; height:auto; max-height:72dvh; margin:0 auto; padding:0;
+  overflow:hidden; color:#f4f5f5; background:#131515; border:1px solid #505553;
+  border-radius:13px; box-shadow:0 18px 75px #000a; color-scheme:dark;
+}
+#bf-search[open] { display:flex; flex-direction:column }
+#bf-search::backdrop { background:rgb(0 0 0 / .68); backdrop-filter:blur(3px) }
+.seek-input { display:flex; align-items:center; flex-shrink:0; gap:12px; padding:12px 16px; border-bottom:1px solid #353937 }
+.seek-input svg { width:19px; height:19px; flex:none; color:#d5dbd8 }
+#bf-search-query {
+  color:inherit; caret-color:var(--selected); border:0; padding:5px 0;
+  outline:none; width:100%; min-width:0; background:transparent; font:500 16px/1.35 Geist,system-ui,sans-serif;
+}
+#bf-search-query::placeholder { color:#9daba4; opacity:1 }
+#bf-search-close { flex:none; min-height:27px; cursor:pointer; padding-inline:6px }
+.seek-meta, .seek-footer { display:flex; justify-content:space-between; align-items:center; flex:none; gap:10px; padding:9px 16px; color:#aeb6b2; font:10px/1.45 var(--mono) }
+#bf-search-list { overflow-y:auto; overscroll-behavior:contain; min-height:0; max-height:340px; padding:0 6px 4px }
+.seek-result {
+  display:flex; align-items:center; justify-content:space-between; gap:12px; padding:7px 10px;
+  min-height:44px; border-inline-start:2px solid transparent; border-radius:4px; cursor:pointer;
+}
+.seek-result > div { min-width:0; flex:1 }
+.seek-result b, .seek-result small { display:block; text-overflow:ellipsis; white-space:nowrap; overflow:hidden }
+.seek-result b { color:#eff2f0; font:600 14px/1.4 Geist,sans-serif }
+.seek-result small, .seek-result > span { color:#b3bab6; font-size:11px; line-height:1.45 }
+.seek-result > span { display:flex; align-items:center; gap:6px; white-space:nowrap }
+.seek-result > span::before { content:''; width:5px; height:5px; border:1px solid #d9deda; border-radius:50%; background:#d9deda }
+.seek-result[data-kind=airport] > span::before { background:transparent; border-color:#9aa39e; border-radius:1px; transform:rotate(45deg) }
+.seek-result[data-kind=aircraft] > span::before { background:var(--taxi); border-color:var(--taxi) }
+.seek-result[data-kind=vehicle] > span::before { background:var(--vehicle); border-color:var(--vehicle); border-radius:1px }
+.seek-result:hover { background:#202523 }
+.seek-result[aria-selected=true] { background:#262d29; border-inline-start-color:var(--selected) }
+.seek-empty { padding:20px 16px 24px; color:#d1d6d3; font-size:13px }
+.seek-footer { justify-content:flex-end; border-top:1px solid #323634 }
+.seek-footer span { display:flex; align-items:center; gap:4px }
+@media(max-width:760px) {
+  .at-nav #bf-search-open { padding:7px; min-width:34px; justify-content:center }
+  #bf-search-open kbd, #bf-search-open span { display:none }
+}
+@media(pointer:coarse) and (max-width:760px) {
+  .at-nav #bf-search-open { min-width:38px; min-height:40px }
+}
+@media(max-width:540px) {
+  #bf-search { inset: max(10px,env(safe-area-inset-top)) 0 auto; max-height:calc(100dvh - 40px) }
+  .seek-footer { display:none }
+  #bf-search-list { max-height:min(330px,45dvh) }
+}
+
+#bf-traffic-picker {
+  position:fixed;inset:auto;margin:0;padding:5px;width:min(240px,calc(100vw - 20px));
+  color:#e4eee7;background:#141a17;border:1px solid #46604f;border-radius:8px;
+  box-shadow:0 8px 28px #0008;font:500 12px/1.25 Geist,system-ui,sans-serif;
+}
+#bf-traffic-picker::backdrop {background:#050b081a}
+#bf-traffic-picker header,#bf-traffic-picker .picker-options button {
+  display:flex;align-items:center;justify-content:space-between;gap:10px;
+}
+#bf-traffic-picker header {padding:3px 5px 6px;border-bottom:1px solid #344039}
+#bf-traffic-picker h2 {margin:0;font:570 12px/1.3 Geist,system-ui,sans-serif}
+#bf-traffic-picker button {cursor:pointer;border:0;border-radius:4px;background:transparent;color:inherit}
+#bf-traffic-picker .picker-close {font:18px/1 system-ui;padding:4px 7px}
+#bf-traffic-picker .picker-options {overflow:auto;max-height:min(230px,45svh);padding-top:3px}
+#bf-traffic-picker .picker-options button {width:100%;min-height:32px;padding:6px;text-align:left}
+#bf-traffic-picker strong {font:570 12px/1.3 var(--mono);color:#d9eee1}
+#bf-traffic-picker .picker-options span {font-size:11px;color:#b0c1b7}
+#bf-traffic-picker button:hover,#bf-traffic-picker button:focus {background:#263a2d;outline:1px solid #64856e;outline-offset:-1px}
+@media(pointer:coarse){#bf-traffic-picker .picker-options button {min-height:40px}}

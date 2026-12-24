@@ -1,0 +1,280 @@
+<section id="bay-flight-replay" aria-label="San Francisco Bay airspace replay">
+<header class="at-mast"><div class="at-wrap at-brandbar">
+  <div class="at-brand"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#91efca" d="M3 24.4 14.4 6h13l-4.2 6.7h-9L7 24.4z"/><path fill="#e2fff1" d="m10.7 26 6.7-10.8h9l-3.4 5.5h-5.3L14.4 26z"/></svg><span>OpenFlightPath</span></div>
+  <span class="at-product">Airspace replay</span>
+  <nav class="at-nav" aria-label="Replay resources">
+    <button id="bf-sources" type="button" aria-label="Coverage and sources" title="Coverage and sources"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4"><ellipse cx="10" cy="5" rx="6.2" ry="2.8"/><path d="M3.8 5v4.8c0 1.6 2.8 2.8 6.2 2.8s6.2-1.2 6.2-2.8V5M3.8 9.8v4.4c0 1.5 2.8 2.8 6.2 2.8s6.2-1.3 6.2-2.8V9.8"/></svg><span>Sources</span></button>
+    <a href="bay-airspace-data.zip" download aria-label="Download recording data" title="Download recording data"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M10 2.8v9.5m-3.8-3.6 3.8 3.8 3.8-3.8M3.5 13.3v3h13v-3" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Download data</span></a>
+  </nav>
+</div></header>
+<div class="at-wrap at-body">
+  <div class="at-title">
+    <h1 id="bf-region-name">San Francisco Bay</h1>
+    <div class="at-byline"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="3" y="4" width="14" height="13" rx="2.5"/><path d="M6.5 2.5v3M13.5 2.5v3M3.5 8.3h13"/></svg><time class="sr-only" datetime="2026-12-13">December 13, 2026</time><div class="recording-choice"><label class="sr-only" for="bf-recording">Recording</label>{{ui_recording}}</div><i class="at-bullet" aria-hidden="true"></i><span id="bf-local-window">Noon–3 pm PST</span></div>
+  </div>
+  <div class="at-workspace">
+  <div class="at-stage">
+    <header class="at-rail">
+      <div class="at-controls">
+        <div class="at-field at-fly-field">
+          <button id="bf-fly-current" type="button" aria-label="Fly to the selected airport" title="Fly to the selected airport">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11.5 8.5 5.8 7.1l-.7 1.1 4.3 2.8-2.3 3-2-.4-.6.8 2.8 1.6 1.6 2.8.8-.6-.4-2 3-2.3 2.8 4.3 1.1-.7-1.4-5.7 3.2-3.5c.7-.8.7-1.6.2-2.1s-1.3-.5-2.1.2z" transform="translate(-1.5 -2)" stroke-linejoin="round"/></svg>
+          </button>
+          <label for="bf-airport">Fly to airport</label>
+          {{ui_airport}}
+        </div>
+        <div class="at-field at-extent-field"><label for="bf-extent">Map area</label>{{ui_extent}}</div>
+      </div>
+      <div class="at-head-tools">
+        {{ui_dimensions}}
+        <div id="bf-surface-tools" class="at-popup-select"><label class="sr-only" for="bf-inspect">Inspect visible traffic</label>{{ui_inspect}}</div>
+        <details class="at-layers" id="bf-layer-menu"><summary><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="m2 5 6-3.5L14 5l-6 3.5zM2 8l6 3.5L14 8M2 11l6 3.5 6-3.5"/></svg>Layers</summary><div class="at-pop">
+          <div id="bf-layers"><label><input type="checkbox" id="bf-sat" checked>Satellite clouds</label><small id="bf-scan"></small></div>
+          <div id="bf-iad-layers" hidden><label><input type="checkbox" id="bf-iad-aerial" checked>Airfield aerial imagery</label><label><input type="checkbox" id="bf-iad-buses" checked>Mobile lounges · simulated</label></div>
+          <label><input type="checkbox" id="bf-trails" checked>Movement trails</label><label><input type="checkbox" id="bf-labels" checked>Traffic labels</label>
+          <div class="at-legend-title">Map detail</div>
+            <label><input type="checkbox" id="bf-night" aria-controls="bf-night-options">City night lights</label>
+            <div id="bf-night-options" hidden><label for="bf-night-intensity">Intensity <output id="bf-night-level">45%</output></label><input id="bf-night-intensity" type="range" min="0" max="100" step="5" value="45" aria-label="City light intensity"><small>Night preview over the afternoon recording.</small></div>
+            <label><input type="checkbox" id="bf-roads" checked>Roads and streets</label>
+            <label><input type="checkbox" id="bf-buildings" checked>City and airport buildings</label>
+            <label><input type="checkbox" id="bf-bridges" checked>Bridge structures</label>
+          <label><input type="checkbox" id="bf-terrain" checked>Hills and elevation</label>
+          <div id="bf-air-key"><div class="at-legend-title">Airborne altitude</div><div class="at-legend"><span class="at-legend-item"><i id="bf-low"></i>&lt;5k ft</span><span class="at-legend-item"><i id="bf-mid"></i>5–15k ft</span><span class="at-legend-item"><i id="bf-high"></i>≥15k ft</span></div></div>
+          <div id="bf-ground-key"><div class="at-legend-title">On the ground</div><div class="at-legend"><span class="at-legend-ground-air">✈ Aircraft</span><span class="at-legend-ground-vehicle">▣ Vehicle</span><span>◇ Unclassified</span></div><small>Dashed ring · last reported position, up to 10 s</small></div>
+        </div></details>
+      </div>
+    </header>
+    <div class="bf-map">
+      <span id="bf-flight-status" class="at-flight-status" role="status" aria-live="polite" aria-atomic="true"></span>
+      <canvas id="bf-basemap" aria-hidden="true"></canvas>
+      <canvas id="bf-map" role="img" aria-label="Recorded aircraft and ground vehicles in San Francisco Bay airspace."></canvas>
+      <div id="bf-fog-scale" hidden><i aria-hidden="true"></i><span>Vertical scale<strong></strong></span></div>
+      <canvas id="bf-flight-world" role="img" aria-label="Forward view from the selected flight" hidden></canvas>
+      <div id="bf-flight-hud" hidden>
+        <div class="pilot-identity"><span id="bf-camera-name"></span><strong id="bf-camera-flight"></strong><small id="bf-camera-class" hidden></small></div>
+        <div class="pilot-instruments">
+          <div><span>Ground speed</span><strong id="bf-pilot-speed"></strong><small>kt</small></div>
+          <div><span>Track</span><strong id="bf-pilot-course"></strong><small>°T</small></div>
+          <div title="Altitude as reported by the aircraft"><span>Reported alt.</span><strong id="bf-pilot-alt"></strong><small>ft</small></div>
+        </div>
+        <div id="bf-cockpit-instruments" role="group" aria-label="Cockpit instruments" hidden>
+          <div class="cockpit-track">
+            <div class="track-value"><span>True track</span><b id="bf-cockpit-track">—</b><small>°T</small></div>
+            <canvas id="bf-track-ribbon" aria-hidden="true"></canvas>
+          </div>
+          <div class="cockpit-tape speed-tape">
+            <div class="tape-title"><span>Ground speed</span><small>KT</small></div>
+            <div class="tape-face"><canvas id="bf-gs-scale" aria-hidden="true"></canvas><strong id="bf-cockpit-gs">—</strong></div>
+          </div>
+          <div class="cockpit-tape altitude-tape">
+            <div class="tape-title"><span>Reported alt.</span><small>FT</small></div>
+            <div class="tape-face"><canvas id="bf-alt-scale" aria-hidden="true"></canvas><strong id="bf-cockpit-alt">—</strong></div>
+          </div>
+          <div class="cockpit-dynamics">
+            <div title="Estimated from up to 20 seconds of reported altitudes"><span>Vertical speed</span><b id="bf-cockpit-vs">—</b><small>ft/min</small></div>
+            <div title="Pitch estimated from flight-path angle"><span>Pitch · est.</span><b id="bf-cockpit-pitch">—</b></div>
+            <div title="Bank estimated from ground speed and rate of turn"><span>Bank · est.</span><b id="bf-cockpit-bank">—</b></div>
+          </div>
+        </div>
+        <div class="flight-tools" role="group" aria-label="Flight view controls">
+          <button type="button" id="bf-tool-panel" title="Switch between HUD and glass flight deck (I)"><span>HUD</span><span>Deck</span></button>
+          <button type="button" id="bf-tool-path" title="Show the recorded flight path (P)">Path</button>
+          <button type="button" id="bf-tool-sound" aria-pressed="false" title="Synthesized airflow sound (M)">Sound</button>
+          <button type="button" id="bf-tool-center" title="Look straight ahead (C)" hidden>Recenter</button>
+          <button type="button" id="bf-tool-immersive" aria-pressed="false" title="Fill the screen (F)">Full view</button>
+        </div>
+        <div id="bf-camera-gap" role="status" hidden></div>
+      </div>
+      <details class="at-angle" id="bf-orbit" hidden>
+        <summary title="Camera tilt and bearing"><svg class="at-compass" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11.5" fill="none" stroke="#5d6c6f"/><path d="M14 2.5v2M25.5 14h-2M14 25.5v-2M2.5 14h2" fill="none" stroke="#819293"/><g id="bf-compass-needle"><path fill="#a3f3d3" d="m14 5.5 3.2 8.5H10.8z"/><path fill="#758487" d="m14 22.5 3.2-8.5h-6.4z"/></g></svg><span class="sr-only">Camera, </span><span id="bf-pitch-read">55° tilt</span><svg class="at-disclosure" viewBox="0 0 12 12" aria-hidden="true"><path d="m3.2 4.8 2.8 2.8 2.8-2.8" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
+        <label id="bf-tilt-control">Tilt<input id="bf-pitch" type="range" min="0" max="90" step="1" value="55"><output id="bf-pitch-out">55°</output></label><label>Rotate<input id="bf-yaw" type="range" min="-180" max="180" step="1" value="0"><output id="bf-yaw-out">0°</output></label><button type="button" id="bf-north-up">North up</button><p id="bf-gesture-help">Hover over an object and twist two fingers to orbit it. Pinch to zoom.</p>
+      </details>
+      <button class="at-sun" id="bf-lighting" type="button" aria-pressed="false" aria-label="Preview city night lights" title="Preview city night lights"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.6" stroke="currentColor" opacity=".4"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/><path id="bf-sun-pointer" d="M12 1.2 14.5 7h-5z" fill="currentColor"/></svg><span class="day-readout">Sun <b id="bf-sun-angle"></b></span><span id="bf-sun-cloud"></span><svg class="night-readout" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M18.7 16.3A8 8 0 0 1 8 5.5a8 8 0 1 0 10.7 10.8z" stroke="currentColor" stroke-width="1.5"/></svg><strong class="night-readout">Night preview</strong></button>
+      <div class="follow-map-controls"><button type="button" id="bf-follow-map" class="at-follow-button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><circle cx="10" cy="10" r="5.6"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/><path d="M10 1v4m0 10v4M1 10h4m10 0h4" stroke-linecap="round"/></svg><span>Follow aircraft</span><i aria-hidden="true">×</i></button>
+      <div id="bf-camera-picker" class="pilot-picker" hidden><label class="sr-only" for="bf-camera-mode">Flight camera</label>{{ui_camera}}</div>
+      <button id="bf-follow-action" type="button" hidden>Play replay</button><span id="bf-follow-area" hidden>Beyond Bay Area</span></div>
+      <span class="sr-only" id="bf-follow-status" role="status"></span>
+      <button type="button" id="bf-flight-summary" aria-controls="bf-selected" hidden><span class="flight-peek-title"><b id="bf-summary-id"></b><span id="bf-summary-operator"></span></span><span class="flight-peek-route" id="bf-summary-route"></span><span aria-hidden="true" class="flight-peek-arrow">↗</span></button>
+      <span id="bf-iad-credit" hidden>Imagery Courtesy of the Commonwealth of Virginia</span>
+      <span id="bf-night-credit" class="at-credit" hidden>Source: EOG, Colorado School of Mines</span>
+      <div id="bf-zoom" class="bf-zoom" role="group" aria-label="Map framing">
+        <button id="bf-zoom-in" type="button" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11M10 4.5v11"/></svg></button>
+        <button id="bf-zoom-out" type="button" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M4.5 10h11"/></svg></button>
+        <button id="bf-fit" type="button" aria-label="Reset to the selected frame" title="Fit map to selected area"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3.5 7.5v-4h4m5 0h4v4m0 5v4h-4m-5 0h-4v-4"/></svg></button>
+      </div>
+
+    </div>
+    <div class="at-player">
+      <div class="at-clockgroup">
+        {{ui_play}}
+        <div class="at-clock"><strong id="bf-clock">12:00:00</strong><small id="bf-clock-zone">PM PST</small></div>
+      </div>
+      <div class="at-timeline">
+        <div class="at-chart-head"><span>Regional airborne traffic</span><span id="bf-activity-count"></span></div>
+        <div class="at-scrub" id="bf-scrub">
+          <svg viewBox="0 0 900 29" preserveAspectRatio="none" role="img" aria-label="Airborne track count for each minute of the recording">
+            <defs><linearGradient id="at-activity-shading" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#7b9591"/><stop offset="1" stop-color="#475956"/></linearGradient></defs>
+            <path id="bf-activity-area"/><path id="bf-activity-line"/>
+          </svg>
+          <i class="at-hair"></i><input id="bf-time" type="range" min="0" max="10800" value="0" step="1" aria-label="Replay time">
+        </div>
+        <div class="at-ticks" aria-hidden="true"><span>12 pm</span><span>1 pm</span><span>2 pm</span><span>3 pm</span></div>
+      </div>
+      <div class="at-rate"><label for="bf-speed">Speed</label>{{ui_speed}}</div>
+    </div>
+  </div>
+  <aside class="at-inspector" aria-label="Traffic and airport details">
+    <aside id="bf-selected" class="at-detail" tabindex="-1" hidden aria-label="Selected track"><header><span class="at-micro" id="bf-detail-kind"></span><div class="flight-card-actions"><button type="button" id="bf-follow" class="at-follow-button" aria-pressed="false" hidden><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.45" aria-hidden="true"><circle cx="10" cy="10" r="5.6"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/><path d="M10 1v4m0 10v4M1 10h4m10 0h4" stroke-linecap="round"/></svg><span>Follow aircraft</span></button><button id="bf-close" type="button" aria-label="Close selected track">×</button></div></header>
+      <h2 id="bf-detail-id"></h2><small id="bf-detail-name"></small>
+      {{ui_flight_views}}
+      <a id="bf-ual916-promo" href="ual916.html" target="_blank" rel="noopener" hidden>Open UAL916 multiview ↗</a>
+      <p class="pilot-note">Reconstructed from recorded positions. Aircraft attitude is estimated.</p>
+      <button id="bf-aircraft-inspect" class="aircraft-inspect-trigger" type="button" aria-haspopup="dialog" aria-controls="bf-aircraft-dialog" hidden>
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="m10 1.8 7.2 4.1v8.2L10 18.2l-7.2-4.1V5.9zM3.1 6.1l6.9 4 6.9-4M10 10.1v7.6" stroke-linejoin="round"/></svg>
+        Inspect aircraft <span aria-hidden="true">↗</span>
+      </button>
+      <section class="flight-route" id="bf-flight-route" aria-label="Flight route" hidden>
+        <div class="flight-endpoint" id="bf-route-from"><span class="flight-meta">From</span><strong></strong><span class="flight-place"></span><span class="flight-evidence"></span></div>
+        <span class="flight-route-arrow" aria-hidden="true">→</span>
+        <div class="flight-endpoint" id="bf-route-to"><span class="flight-meta">To</span><strong></strong><span class="flight-place"></span><span class="flight-evidence"></span></div>
+      </section>
+      <section class="flight-activity" id="bf-operator-activity" aria-label="Operator activity in the Bay Area" hidden>
+        <div class="flight-activity-head"><h3 id="bf-operator-title">Operator activity</h3><span class="flight-meta">Bay Area</span></div>
+        <div class="flight-activity-grid"><div><b id="bf-operator-air">0</b><span>Airborne</span></div><div><b id="bf-operator-ground">0</b><span>On ground</span></div></div>
+        <div class="flight-movements"><span class="flight-meta">Since noon</span><span><b id="bf-operator-departures">0</b> <span id="bf-departure-unit">departures</span></span><span><b id="bf-operator-arrivals">0</b> <span id="bf-arrival-unit">arrivals</span></span></div>
+      </section>
+      <div class="flight-telemetry-head" id="bf-telemetry-head" hidden><h3>Flight telemetry</h3><span class="flight-meta">Replay <time id="bf-detail-clock"></time></span></div>
+      <div class="at-stats"><div><span>Ground speed</span><b id="bf-detail-speed"></b></div><div><span id="bf-detail-value-label"></span><b id="bf-detail-value"></b></div>
+        <div id="bf-flight-heading" hidden><span>Ground track</span><b id="bf-detail-heading"></b></div><div id="bf-flight-fix" hidden><span>Last report</span><b id="bf-detail-fix"></b></div></div>
+      <div id="bf-trend" class="at-trend"></div><div id="bf-profile-label" class="at-profile-label" hidden></div><svg id="bf-profile" viewBox="0 0 200 27" preserveAspectRatio="none" role="img" aria-label="Recent track history"><path id="bf-profile-line" fill="none" stroke="#8cf0c4" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></svg></aside>
+    <section id="bf-fog-panel" class="fog-panel" hidden aria-labelledby="bf-fog-title">
+      <header><h2 id="bf-fog-title">SFO visibility</h2><span id="bf-fog-condition"></span></header>
+      <strong id="bf-fog-vis"></strong><p id="bf-fog-runway" hidden></p>
+      <a id="bf-fog-pilot" hidden></a>
+      <div class="fog-plot"><svg viewBox="0 0 240 38" preserveAspectRatio="none" role="img" aria-label="Six hours of reported SFO visibility, zero to ten statute miles"><path class="fog-grid" d="M0 2H240 M0 19H240 M0 36H240"/><path id="bf-fog-line"/><line id="bf-fog-marker" y1="0" y2="38"/></svg><div class="fog-axis" aria-hidden="true"><span>10 mi</span><span>0</span></div></div>
+      <p id="bf-fog-scan"></p><div id="bf-fog-key"><span>Cloud tops &lt;2 km</span><span>Higher or unknown</span></div><p id="bf-fog-depth" hidden>Fog extent and depth are estimated between observations.</p><div id="bf-fog-jumps" aria-label="Jump to a weather observation"></div>
+      <button id="bf-fog-profile" type="button">View fog in 3D</button>
+      <a id="bf-fog-compare-link" href="?recording=fog&amp;compare=clear&amp;airport=SFO&amp;speed=300">Compare with a clear morning ↗</a>
+    </section>
+    <section class="at-field-context" aria-labelledby="bf-field-id">
+      <div class="at-field-hero">
+        <div class="at-field-identity"><span class="at-section-label">Selected airport</span><h2 id="bf-field-id">SFO</h2></div>
+        <svg id="bf-field-diagram" viewBox="0 0 150 98" role="img" aria-label="Airport surface diagram, north up" hidden>
+          <g class="at-field-surfaces" fill-rule="evenodd"><path id="bf-field-apron"/><path id="bf-field-taxiway"/><path id="bf-field-taxiway-line" fill="none"/><path id="bf-field-buildings"/><path id="bf-field-pavement"/></g>
+          <path id="bf-field-runways" fill="none" stroke="currentColor" stroke-width="1.1"/>
+          <g class="at-field-north" aria-hidden="true"><path d="M139 22v-9m-3 4 3-4 3 4" fill="none" stroke="currentColor" stroke-width="1"/><text x="139" y="9" text-anchor="middle">N</text></g>
+        </svg>
+      </div>
+      <p id="bf-field-name">San Francisco International</p>
+      <p id="bf-field-position"></p>
+      <button type="button" id="bf-tower-view" aria-label="View the SFO control tower in 3D"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M6 18h8M8 17l.4-7.4L5.5 7.1 5 4h10l-.5 3.1-2.9 2.5L12 17M5.5 7h9M10 4V1.8"/></svg><span>View control tower</span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 12l8-8M5 4h7v7"/></svg></button>
+    </section>
+    <section class="atm-panel" aria-labelledby="bf-station-weather">
+  <div class="atm-body">
+    <div class="atm-station">
+      <h2 id="bf-station-weather">Airport weather</h2>
+      <p id="bf-wx-time"></p>
+    </div>
+    <dl id="bf-wx" class="atm-readings">
+      <div class="atm-reading"><dt>Temperature</dt><dd id="bf-temp"></dd></div>
+      <div class="atm-reading atm-wind-cell">
+        <dt>Surface wind
+          <svg id="bf-wind-rose" class="atm-rose" width="40" height="46" viewBox="0 0 40 46" aria-hidden="true" focusable="false">
+          <text x="20" y="8" text-anchor="middle" class="atm-north">N</text>
+          <circle cx="20" cy="27" r="15.5" class="atm-rim"/>
+          <path d="M20 12v3 M35 27h-3 M20 42v-3 M5 27h3" class="atm-ticks"/>
+          <g id="bf-wind-needle"><path d="M20 27V19" class="atm-shaft"/><path d="m20 13-3 8 3-1.5 3 1.5Z" class="atm-pointer"/></g>
+          <circle cx="20" cy="27" r="2" class="atm-hub"/>
+          <circle cx="20" cy="27" r="7" class="atm-symbol atm-calm"/>
+          <circle cx="20" cy="27" r="8.5" class="atm-symbol atm-variable"/>
+          <path d="M15 27h10" class="atm-symbol atm-missing"/>
+          </svg>
+        </dt>
+        <dd id="bf-wind"></dd>
+        <dd class="atm-meta" id="bf-wind-from" hidden></dd>
+      </div>
+      <div class="atm-reading"><dt>Visibility</dt><dd id="bf-vis"></dd></div>
+      <div class="atm-reading"><dt>Sky cover</dt><dd id="bf-cloud"></dd><dd class="atm-meta" id="bf-sky-layers" hidden></dd></div>
+    </dl>
+  </div>
+  <details id="bf-report" class="atm-report">
+    <summary>METAR <span aria-hidden="true"></span></summary>
+    <p id="bf-raw"></p>
+  </details>
+</section>
+
+
+    {{ui_iad_transit}}
+    <section class="at-traffic-summary" aria-labelledby="bf-count-title">
+      <h2 id="bf-count-title">Traffic in view</h2>
+      <div id="bf-count" class="at-count"><span>Loading recording…</span></div>
+    </section>
+  </aside>
+  </div>
+    <details class="bf-notes" id="bf-notes"><summary>Coverage and sources</summary>
+    <p id="bf-coverage"></p>
+    <div id="bf-fog-sources" hidden><p>KSFO reports surface visibility in statute miles. The GOES-18 layer uses visible reflectance, a cloud mask, and cloud-top estimates. Near sunrise, the cloud mask and cloud-top heights supply the layer while visible imagery is weak. Warm white marks cloud tops retrieved below 2 km. Cool gray marks higher or unclassified clouds. Between scans, the replay estimates movement from matching cloud features and blends areas that form or dissipate. The scan label gives the latest observation time. Cockpit and chase views interpolate visibility between KSFO reports, using the reported upper bound for visibility below ¼ mile. The effect tapers with height and distance from SFO. The weather panel shows the latest station reading.</p>
+      <p>In 3D, recent local pilot reports constrain the top of the fog bank near SFO. Airport visibility and wind shape the modeled surface fog. Regional low cloud uses quality-screened GOES-18 cloud-top retrievals below 2 km. Layer bases, horizontal edges and movement between observations are estimated. Hills can obscure the far side of a bank.</p>
+      <p><a id="bf-fog-flight-source">Flight data · adsb.lol · ODbL 1.0</a> · <a id="bf-fog-pilot-source">Archived pilot reports</a> · <a href="https://mesonet.agron.iastate.edu/request/download.phtml?network=CA_ASOS">METAR · Iowa Environmental Mesonet</a> · <a href="https://registry.opendata.aws/noaa-goes/">NOAA GOES-18 open data</a></p></div>
+    <div id="bf-iad-sources" hidden>
+      <p>Aircraft positions and surface-vehicle reports come from the <a href="https://github.com/adsblol/globe_history_2026/releases/tag/v2026.12.13-planes-readsb-prod-0">adsb.lol December 13 archive</a> under <a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>. The weather panel shows the latest available KIAD observation from the <a href="https://mesonet.agron.iastate.edu/request/download.phtml?network=VA_ASOS">Iowa Environmental Mesonet</a>.</p>
+      <p>The airfield combines <a href="https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/ArcGIS/rest/services/AM_Taxiway/FeatureServer">FAA airport mapping</a>, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, and <a href="https://logis.loudoun.gov/loudoun/metadata/2025_ortho.htm">2025 aerial imagery courtesy of the Commonwealth of Virginia</a>. Roof geometry and vehicle models are architectural illustrations.</p>
+      <p>Mobile lounges travel between stops on the <a href="https://www.flydulles.com/sites/flydulles.com/files/2026-11/terminal-entire_airport_web_version.pdf">airport operator’s November 2026 terminal map</a>. The replay simulates the routes, speeds, and dwell times. The parked Plane-Mate illustrates the international arrivals fleet. Vehicle models use <a href="https://www.flydulles.com/airport-overview">MWAA dimensions</a> and photographs of the <a href="https://www.northernvirginiapolicecars.com/Other-Agencies/Virginia/Miscellaneous/i-R8nSNRJ">original mobile lounge</a> and <a href="https://commons.wikimedia.org/wiki/File:Mobile_lounges_iad.jpg">Plane-Mates at Dulles</a>. The traffic counters include recorded targets only.</p>
+    </div>
+    <p>Aircraft symbols follow short interpolations between reports. Airborne trails span the past three minutes and break at gaps longer than 90 seconds. Ground trails span the past minute. At regional scales the count beside each airport shows how many surface targets are visible there. Select an aircraft to see its route, operator and telemetry at the replay time. Selecting an aircraft follows its recorded position. The selected flight can continue beyond the regional receiver bounds using its full archived trace during the replay window. The regional activity counts keep their original coverage. The extended basemap uses <a href="https://www.naturalearthdata.com/">Natural Earth</a> and <a href="https://ourairports.com/data/">OurAirports</a>. A dashed marker shows the last report during a gap. Search by callsign or registration to find aircraft elsewhere in the recording. Operator activity counts distinct aircraft across the recording area, including aircraft outside the map view. Departures and arrivals count observed runway transitions at the 34 local airports since noon. Counts update with the replay clock.</p>
+    <p>Routes come from matching the selected aircraft and flight interval to historical ADS-B traces on December 13–14. “Observed departure” and “Observed arrival” identify recorded air-to-ground or ground-to-air transitions at the airport. “Track estimate” identifies a low-altitude trace endpoint near a runway. A route summarizes evidence from the full flight, including observations after the replay clock. Either airport can be unknown when only part of the flight was recorded. Sources include <a href="https://github.com/adsblol/globe_history_2026/releases">adsb.lol daily archives</a>, <a href="https://adsb.aero/api/docs">adsb.aero historical flight episodes</a> and <a href="https://ourairports.com/data/">OurAirports airport and runway data</a>.</p>
+    <p id="bf-ground-method"></p><p id="bf-surface-summary"></p><p>The inspector shows reported altitude. Near a verified runway transition, the 3D drawing aligns the aircraft with field elevation to account for pressure-altitude offsets and blends back to the reported altitude over 150 seconds. With terrain enabled, airport surfaces, buildings and ground traffic share the FAA field elevation, and drop lines connect aircraft to the sampled terrain below. Climb and descent rates are estimated from changes in reported altitude within a continuous track. The timeline shows regional airborne tracks at one-minute intervals.</p>
+    <p>Layouts use <a href="https://services6.arcgis.com/ssFJjBXIUyZDrSYZ/ArcGIS/rest/services/AM_Taxiway/FeatureServer">FAA airport diagrams</a>, <a href="https://www.openstreetmap.org/copyright">© OpenStreetMap contributors (ODbL)</a>, and FAA runway records. Operator names are matched to <a href="https://www.faa.gov/documentLibrary/media/Order/7340.2R_CNT_Bsc_dtd_10-29-26_Final.pdf">ICAO callsign prefixes</a>.</p>
+    <p>Central Bay terrain uses bare-earth samples spaced about 30 m apart from Marin through San José and the East Bay. The outer region uses a coarser grid. Daytime neighborhood views show contours every 20 m, with a stronger line every 100 m. Summit labels report the sampled elevation at the named location. Elevations come from <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen Terrain Tiles</a>, with <a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">upstream elevation providers</a> and summit coordinates from the <a href="https://carto.nationalmap.gov/arcgis/rest/services/geonames/MapServer/5">USGS National Map</a>. Airport buildings follow FAA and OpenStreetMap footprints.</p>
+    <p>SFO’s <a href="https://www.flysfo.com/fil/node/15364">221-foot air traffic control tower</a> uses mapped outlines, a cool-white crown and a blue highlight on its <a href="https://front.global/project/sfo-control-tower/">illuminated glass ribbon</a>. Terminal detail uses <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> gate references, parking stands, passenger boarding bridges, public access roads and the AirTrain alignment. Roof textures use <a href="https://planetarycomputer.microsoft.com/api/stac/v1/collections/naip/items/ca_m_3712229_ne_10_060_20240520">USDA NAIP aerial imagery</a> captured May 20, 2024. Bridge cross-sections and façade bands are illustrative. Six mapped communications masts use schematic 12 m heights because their heights are unreported.</p>
+    <p>The Golden Gate and Bay Bridges use mapped alignments and modeled tower, deck and cable profiles. The Golden Gate’s tower uplights and amber roadway follow the <a href="https://www.goldengate.org/bridge/history-research/bridge-features/color-art-deco-styling/">Bridge District’s lighting description</a>. The white pattern on the Bay Bridge’s western span represents <a href="https://illuminate.org/projects/thebaylights/">The Bay Lights</a>. Individual fixtures and the displayed art pattern are illustrative.</p>
+    <p>City footprints and mapped building parts use the November 18, 2026 <a href="https://docs.overturemaps.org/guides/buildings/">Overture Maps release</a>, © Overture Maps Foundation, <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and <a href="https://docs.overturemaps.org/attribution/">additional suppliers</a>. Published heights, floor counts and matched <a href="https://data.sf.gov/d/ynuv-fyni">San Francisco LiDAR roof measurements</a> guide the model. Remaining heights use building-type estimates.</p>
+    <p>Sutro Tower uses mapped positions for its three legs and platforms and its <a href="https://www.sutrotower.com/faq">published 977 ft height</a>. Its braces and antenna tapers are schematic.</p>
+    <p>Streets, freeway ramps, shorelines and inland waters use the nine counties’ 2025 Census <a href="https://www2.census.gov/geo/tiger/TIGER2025/ROADS/">road centerlines</a> and <a href="https://www2.census.gov/geo/tiger/TIGER2025/AREAWATER/">area hydrography</a>. In San Francisco, matched <a href="https://data.sf.gov/d/pep9-66vw">SFMTA curb lines</a> supply estimated street widths. Other roads use widths estimated from their class.</p>
+    <p>The optional night preview uses the <a href="https://eogdata.mines.edu/products/vnl/">2025 VIIRS annual nighttime lights composite</a>. Radiance controls the relative brightness of each neighborhood. Window and streetlamp patterns are illustrative. The flight, vehicle and weather timestamps remain on the December 13 afternoon recording. <span id="bf-night-notice"></span> <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.</p>
+    <p>Shadow direction and length use the replay time and <a href="https://gml.noaa.gov/grad/solcalc/solareqns.PDF">NOAA’s solar position equations</a>. Seven <a href="https://www.ncei.noaa.gov/products/goes-terrestrial-weather-abi-glm">GOES-18 cloud masks and visible images</a> estimate the mix of direct and diffuse light across each neighborhood between scans. Individual cloud shadows and street-level brightness are approximate.</p>
+    <p>Weather uses the most recent METAR available at the replay time. The cloud layer uses GOES-18 visible reflectance from pixels flagged as cloudy, sampled every half hour. The map softens the edges of the satellite grid. The scan time appears beside the layer control.</p>
+    <p><a href="https://github.com/adsblol/globe_history_2026/releases/tag/v2026.12.13-planes-readsb-prod-0">adsb.lol flight archive</a> (<a href="https://opendatacommons.org/licenses/odbl/1-0/">ODbL 1.0</a>) · <a href="https://mesonet.agron.iastate.edu/request/download.phtml?network=CA_ASOS">Iowa Environmental Mesonet</a> · <a href="https://registry.opendata.aws/noaa-goes/">NOAA GOES-18</a> · <a href="https://www.faa.gov/air_traffic/flight_info/aeronav/aero_data/NASR_Subscription/2026-11-26/">FAA airport register</a> · <a href="https://www.census.gov/geographies/mapping-files/time-series/geo/cartographic-boundary.html">U.S. Census geography</a> · <a href="https://registry.opendata.aws/terrain-tiles/">Mapzen terrain, USGS and NOAA</a></p>
+  </details>
+
+</div>
+<dialog id="bf-aircraft-dialog" class="aircraft-inspection" aria-labelledby="bf-aircraft-name" aria-describedby="bf-aircraft-identity">
+  <header class="aircraft-inspection-head">
+    <div><div class="aircraft-overline" id="bf-aircraft-class">Aircraft inspection</div><h2 id="bf-aircraft-name" tabindex="-1" autofocus></h2><p id="bf-aircraft-identity"></p></div>
+    <button id="bf-aircraft-close" class="aircraft-icon-button" type="button" aria-label="Close aircraft inspection">×</button>
+  </header>
+  <div class="aircraft-stage">
+    <div class="aircraft-studio-bar">
+      {{ui_studio_modes}}
+      {{ui_studio_side}}
+      <span class="aircraft-type-code" id="bf-aircraft-code"></span>
+    </div>
+    <canvas id="bf-aircraft-studio" role="img" tabindex="0" aria-describedby="bf-aircraft-keys">Interactive aircraft model</canvas>
+    <span id="bf-aircraft-keys" class="sr-only">Use the arrow keys to orbit, Shift and an arrow key to pan, plus and minus to zoom, and Home to reset the view.</span>
+    <div class="aircraft-navigation">
+      <span id="bf-aircraft-gestures">Drag to orbit · Scroll or pinch to zoom</span>
+      <div class="aircraft-zoom-controls" role="group" aria-label="Model zoom">
+        <button type="button" id="bf-aircraft-minus" aria-label="Zoom out of aircraft">−</button>
+        <button type="button" id="bf-aircraft-reset" aria-label="Reset aircraft view" title="Reset aircraft view">100%</button>
+        <button type="button" id="bf-aircraft-plus" aria-label="Zoom in on aircraft">+</button>
+      </div>
+    </div>
+  </div>
+  <section class="aircraft-specifications" aria-label="Aircraft specifications">
+    <dl class="aircraft-facts">
+      <div><dt>Length</dt><dd id="bf-aircraft-length"></dd></div>
+      <div><dt id="bf-aircraft-span-label">Wingspan</dt><dd id="bf-aircraft-span"></dd></div>
+      <div><dt id="bf-aircraft-engines-label">Type powerplant</dt><dd id="bf-aircraft-engines"></dd><dd><a id="bf-aircraft-fan" target="_blank" rel="noopener noreferrer" hidden></a></dd></div>
+    </dl>
+    <div class="aircraft-provenance"><p id="bf-aircraft-note"></p><div class="aircraft-sources">
+      <a id="bf-aircraft-source" target="_blank" rel="noopener" hidden>Type specifications ↗</a>
+      <a id="bf-aircraft-engine-source" target="_blank" rel="noopener" hidden>Engine record ↗</a>
+      <a id="bf-aircraft-cabin-source" target="_blank" rel="noopener" hidden>Example seat map ↗</a>
+    </div></div>
+  </section>
+</dialog>
+<template id="bf-fog-action">{{ui_fog_action}}</template>
+<template id="bf-route-action">{{ui_route_action}}</template>
+<template id="bf-search-action">{{ui_search_action}}</template>
+<script type="application/json" id="bf-payload">{{payload}}</script>
+<script>{{javascript}}</script></section>

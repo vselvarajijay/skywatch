@@ -1,0 +1,12 @@
+{
+  "name": "openflightpath-replay-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Browser regression tests for OpenFlightPath",
+  "engines": {
+    "node": ">=20"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.0"
+  }
+}

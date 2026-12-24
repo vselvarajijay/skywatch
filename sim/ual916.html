@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b0d0e">
+  <title>UAL916 · OpenFlightPath Multiview</title>
+  <link rel="icon" href="src/favicon.svg">
+  <link rel="stylesheet" href="src/ual916.css">
+  <script src="src/ual916-flight.js" defer></script>
+  <script src="src/ual916.js" defer></script>
+</head>
+<body data-ready="false">
+  <main id="studio">
+    <header class="mast">
+      <div class="brand"><img src="src/favicon.svg" alt="">OpenFlightPath</div>
+      <span class="section-name">Multiview</span>
+      <div class="mast-tools">
+        <button type="button" id="present" aria-pressed="false" title="Hide controls for recording (H)">Clean view</button>
+        <button type="button" id="fullscreen" aria-label="Enter full screen" aria-pressed="false" title="Full screen (F)">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M20 15.5V20h-4.5M8.5 20H4v-4.5"/></svg>
+        </button>
+      </div>
+    </header>
+    <section class="flight" aria-label="Flight and telemetry">
+      <div class="identity">
+        <div class="flight-title"><span class="capture-brand"><img src="src/favicon.svg" alt="">OpenFlightPath</span><h1>UAL916</h1><span class="route" aria-label="Auckland to San Francisco" title="Auckland to San Francisco">AKL <span aria-hidden="true">→</span> SFO</span></div>
+        <p>United Airlines <span>·</span> Boeing 777-200ER <span>·</span> N77006</p>
+      </div>
+      <dl class="telemetry">
+        <div><dt>Est. altitude</dt><dd><b id="altitude">—</b> <small>ft</small></dd></div>
+        <div><dt>Ground speed</dt><dd><b id="ground-speed">—</b> <small>kt</small></dd></div>
+        <div><dt>True track</dt><dd><b id="track">—</b><small>°</small></dd></div>
+      </dl>
+    </section>
+    <section class="views" id="views" aria-label="Synchronized flight cameras" aria-busy="true">
+      <section class="pane" data-camera="chase" aria-labelledby="chase-label">
+        <header class="pane-head"><h2 id="chase-label">Exterior chase</h2><button data-feature="chase" type="button" aria-label="Feature exterior chase" title="Feature exterior chase"></button></header>
+        <div class="feed"><canvas id="chase-feed" role="img" aria-label="Exterior camera following United 916"></canvas></div>
+      </section>
+      <section class="pane" data-camera="map" aria-labelledby="map-label">
+        <header class="pane-head"><h2 id="map-label">Traffic map</h2><select id="map-mode" aria-label="Map framing"><option value="follow">Follow UAL916</option><option value="surface">SFO surface</option></select><span id="map-caption" class="capture-caption">Following UAL916</span><button data-feature="map" type="button" aria-label="Feature tracking map" title="Feature tracking map"></button></header>
+        <div class="feed">
+          <iframe id="map-feed" tabindex="-1" title="Recorded traffic around United 916 and San Francisco airport"></iframe>
+          <div id="map-counts" class="map-counts" aria-label="Traffic visible on the map" hidden>
+            <span class="air"><b id="air-count">0</b> airborne</span>
+            <span class="ground"><b id="ground-count">0</b> ground aircraft</span>
+            <span class="vehicles"><b id="vehicle-count">0</b> vehicles</span>
+          </div>
+        </div>
+      </section>
+      <section class="pane" data-camera="cockpit" aria-labelledby="cockpit-label">
+        <header class="pane-head"><h2 id="cockpit-label">Cockpit</h2><button data-feature="cockpit" type="button" aria-label="Feature cockpit" title="Feature cockpit"></button></header>
+        <div class="feed"><canvas id="cockpit-feed" role="img" aria-label="Forward cockpit camera and flight instruments"></canvas></div>
+      </section>
+      <div class="loading" id="loading" role="status"><span>Loading UAL916 and scenery…</span></div>
+    </section>
+    <section class="transport" aria-label="Flight playback">
+      <div class="bar">
+        <button id="play" type="button" class="play" aria-label="Play all views" aria-pressed="false" title="Play or pause (Space)" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path class="play-glyph" d="M8 4.8 20 12 8 19.2Z"/><path class="pause-glyph" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/></svg>
+        </button>
+        <button type="button" id="restart" aria-label="Restart clip" title="Restart clip (Home)" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10a8 8 0 1 1 .7 6M4 4v6h6"/></svg></button>
+        <div class="time"><time id="clock">07:33:50</time><small>AM PST</small></div>
+        <div class="context"><strong id="phase">SFO arrival</strong><span>Dec 18, 2024 <i>·</i> Runway 28R</span></div>
+        <label class="rate">Speed <select id="rate" aria-label="Playback speed"><option value="1">1×</option><option value="2">2×</option><option value="5" selected>5×</option><option value="10">10×</option></select></label>
+      </div>
+      <div class="scrub">
+        <div class="profile" aria-hidden="true"><svg viewBox="0 0 1000 32" preserveAspectRatio="none"><path id="alt-area"/><path id="alt-line"/></svg><i id="head"></i></div>
+        <input id="seek" type="range" aria-label="Time on all three cameras" step="0.1" min="2030" max="2330" value="2030" disabled>
+      </div>
+      <div class="marks" id="marks" aria-label="Jump to a flight event"></div>
+    </section>
+    <button id="restore" type="button" hidden>Show controls</button>
+  </main>
+  <noscript>Enable JavaScript to play the synchronized flight recording.</noscript>
+</body>
+</html>
