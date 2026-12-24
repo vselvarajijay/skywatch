@@ -143,6 +143,58 @@ pre.term-body{margin:0;background:transparent;border:0;border-radius:0;padding:1
 .term-body .o{color:#a2a8bc}.term-body .o b{color:#ff8acb;font-weight:500}
 pre{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:16px;overflow-x:auto;font-size:13.5px;line-height:1.55}
 pre code{background:none;padding:0}
+/* airspace replay */
+.rp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,300px);gap:16px;align-items:start}
+@media(max-width:900px){.rp{grid-template-columns:minmax(0,1fr)}}
+.rp-top{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;background:var(--panel)}
+.seg button{border:0;min-height:38px;padding:0 16px;font-size:14.5px;background:transparent}
+.seg button[aria-pressed=true]{background:var(--hot);color:#11131c}
+.rp-hz{align-items:center;margin-left:auto}.rp-hz span{font-size:13px;color:var(--soft);padding:0 8px 0 12px}.rp-hz button{padding:0 12px}
+@media(max-width:900px){.rp-hz{margin-left:0}}
+select{font:inherit;font-size:14.5px;min-height:44px;padding:0 34px 0 14px;border-radius:99px;border:1px solid var(--line);background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23a2a8bc' stroke-width='1.6'/%3E%3C/svg%3E") no-repeat right 14px center;color:var(--ink);appearance:none;cursor:pointer}
+select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.rp-map{position:relative;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--bg)}
+.rp-map canvas{display:block;width:100%;aspect-ratio:16/11;touch-action:manipulation}
+@media(max-width:600px){.rp-map canvas{aspect-ratio:1/1}}
+.rp-over{position:absolute;left:12px;top:12px;pointer-events:none;background:color-mix(in srgb,var(--bg) 88%,transparent);padding:8px 12px;border-radius:10px}
+.rp-name{font-family:"JetBrains Mono",monospace;font-size:12px;color:var(--soft);letter-spacing:.04em;text-transform:uppercase}
+.rp-clock{font-family:"Space Grotesk";font-size:30px;font-weight:600;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.rp-date{font-size:13px;color:var(--soft)}
+.rp-zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
+.rp-zoom button{width:38px;min-height:38px;padding:0;border-radius:10px;background:var(--panel);font-size:18px;line-height:1}
+.rp-legend{position:absolute;left:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--soft);pointer-events:none;background:color-mix(in srgb,var(--bg) 78%,transparent);padding:6px 10px;border-radius:8px}
+.rp-legend span{display:inline-flex;align-items:center;gap:7px}
+.rp-legend i{display:inline-block;width:22px;height:0;border-top:2px solid var(--hotink)}
+.rp-legend i.act{border-top:1.5px dotted var(--ink)}.rp-legend i.trl{border-top:1.5px solid var(--soft)}
+.rp-legend i.gh{width:10px;height:10px;border:1.6px solid var(--hotink);border-radius:50%}
+@media(max-width:600px){.rp-clock{font-size:21px}.rp-date{display:none}.rp-legend{font-size:11.5px;gap:4px 12px;right:12px}.rp-over{padding:6px 10px}}
+.rp-tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12px "JetBrains Mono",monospace;white-space:nowrap}
+.rp-bar{display:flex;align-items:center;gap:12px;margin-top:12px}
+.rp-play{width:44px;padding:0;display:grid;place-items:center;flex:none}
+.rp-play[aria-pressed=true]{background:var(--bg);color:var(--ink);border-color:var(--line)}
+.rp-track{position:relative;flex:1;display:grid;align-items:center}
+.rp-progress{position:absolute;left:0;right:0;height:4px;border-radius:2px;background:var(--track);pointer-events:none}
+.rp-progress i{display:block;height:100%;width:0;background:var(--hot);border-radius:2px}
+.rp-scrub{width:100%;margin:0;opacity:0;cursor:pointer;min-height:44px}
+.rp-speed{min-height:40px;font-size:13.5px}
+.rp-side{display:grid;gap:12px}
+.rp-side .card{padding:16px 18px}
+.rp-kv{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;font-size:14.5px;margin:0}
+.rp-kv dt{color:var(--soft)}.rp-kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.rp-score{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:8px 0 6px}
+.rp-score b{display:block;font-family:"Space Grotesk";font-size:26px;font-weight:600;line-height:1.1;font-variant-numeric:tabular-nums}
+.rp-score .hot b{color:var(--hotink)}
+.rp-score span{font-size:12.5px;color:var(--soft)}
+.rp-small{font-size:13px;color:var(--soft);margin:0}
+.rp-toggles{display:grid;gap:6px;font-size:14.5px}
+.rp-toggles label{display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}
+.rp-toggles input{accent-color:var(--hot);width:17px;height:17px}
+.rp-card table{font-size:13.5px;margin:6px 0 8px}.rp-card th,.rp-card td{padding:5px 4px}
+.rp-card td.hot{color:var(--hotink);font-weight:600}
+.rp-card p{font-size:12.5px;color:var(--soft);margin:0}
+.rp-card-h{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.loading .rp-map{opacity:.6}
 footer{border-top:1px solid var(--line);margin-top:80px;padding:34px 0 60px;font-size:14px;color:var(--soft)}
 footer .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:26px}
 footer h3{font-size:15px;color:var(--ink)}
@@ -153,7 +205,7 @@ footer h3{font-size:15px;color:var(--ink)}
 <div class="bar"><div class="wrap">
   <a class="brand" href="#top">skywatch</a><span class="pill">research preview</span>
   <nav aria-label="Sections">
-    <a href="#data">Data</a><a href="#encoder">Encoder</a><a href="#training">Training</a><a href="#results">Results</a><a href="#use">Use it</a><a href="sim/">Simulator</a>
+    <a href="#replay">Replay</a><a href="#data">Data</a><a href="#encoder">Encoder</a><a href="#training">Training</a><a href="#results">Results</a><a href="#use">Use it</a><a href="sim/">Simulator</a>
   </nav>
 </div></div>
 
@@ -184,6 +236,61 @@ footer h3{font-size:15px;color:var(--ink)}
   </div>
   <p class="notice"><b>Research preview.</b> This is an early checkpoint. It is not for flight, air traffic control or any safety use, and weights, results and interfaces can change without notice.</p>
 </div>
+
+<!-- ================= REPLAY ================= -->
+<section id="replay"><div class="wrap">
+  <div class="sec-head">
+    <span class="kicker">Replay · held-out airports</span>
+    <h2>Watch it forecast a busy hour</h2>
+    <p class="lede">Real traffic from the test month at airports the model never trained on. Every 5 minutes Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>; the dotted line is where the aircraft really went, and the pink ring is where the model expected it to be by now.</p>
+  </div>
+  <div id="replay-app">
+    <div class="rp-top">
+      <div class="seg" role="group" aria-label="Airport">
+        <button data-region="sea" aria-pressed="true">Seattle</button><button data-region="bos" aria-pressed="false">Boston</button><button data-region="hnl" aria-pressed="false">Honolulu</button>
+      </div>
+      <select class="rp-hour" aria-label="Busy hour"></select>
+      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="2" aria-pressed="true">5 min</button><button data-hz="3" aria-pressed="false">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
+    </div>
+    <div class="rp">
+      <div>
+        <div class="rp-map">
+          <canvas aria-label="Top-down map of the airspace around the airport, with each aircraft, its recent trail, the model's forecast and its actual path" role="img"></canvas>
+          <div class="rp-over"><div class="rp-name"></div><div class="rp-clock">–</div><div class="rp-date"></div></div>
+          <div class="rp-zoom"><button data-z="in" aria-label="Zoom in">+</button><button data-z="out" aria-label="Zoom out">−</button></div>
+          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><i class="act"></i>actual path</span><span><i class="trl"></i>last 3 min</span></div>
+          <div class="rp-tip" hidden></div>
+        </div>
+        <div class="rp-bar">
+          <button class="rp-play" aria-pressed="true" aria-label="Pause"></button>
+          <div class="rp-track"><div class="rp-progress"><i></i></div><input class="rp-scrub" type="range" step="1" aria-label="Time in the hour"></div>
+          <select class="rp-speed" aria-label="Playback speed"><option value="15">15×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select>
+        </div>
+      </div>
+      <div class="rp-side">
+        <div class="card">
+          <span class="tag" data-v="hz">5-minute error, this hour</span>
+          <div class="rp-score"><div class="hot"><b data-v="m5">–</b><span>Skywatch-1</span></div><div><b data-v="s5">–</b><span>straight line</span></div></div>
+          <p class="rp-small" data-v="n5"></p>
+        </div>
+        <div class="card">
+          <dl class="rp-kv">
+            <dt>Airborne now</dt><dd data-v="air">–</dd>
+            <dt>Forecasts in view</dt><dd data-v="fc">–</dd>
+            <dt>Issued at</dt><dd data-v="issued">–</dd>
+            <dt>Next forecast</dt><dd data-v="next">–</dd>
+          </dl>
+        </div>
+        <div class="card rp-toggles">
+          <label><input type="checkbox" data-t="actual" checked> Actual path</label>
+          <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
+        </div>
+        <div class="card rp-card" hidden></div>
+        <p class="rp-small">Select an aircraft to follow its forecast and see each horizon's error as it comes due. The score is the median error of every forecast at that horizon that has come due so far; the straight line continues the last report's speed, track and climb.</p>
+      </div>
+    </div>
+  </div>
+</div></section>
 
 <!-- ================= DATA ================= -->
 <section id="data"><div class="wrap">
@@ -671,12 +778,13 @@ const $ = (id) => document.getElementById(id);
 }
 /* nav highlight */
 {
-  const links = [...document.querySelectorAll('.bar nav a')];
+  const links = [...document.querySelectorAll('.bar nav a[href^="#"]')];
   const secs = links.map((a) => document.querySelector(a.getAttribute('href')));
   const io = new IntersectionObserver((es) => { for (const e of es) if (e.isIntersecting) links.forEach((a) => a.classList.toggle('on', a.getAttribute('href') === '#' + e.target.id)); }, {rootMargin: '-45% 0px -50% 0px'});
   secs.forEach((s) => s && io.observe(s));
 }
 })();
 </script>
+<script src="replay.js" defer></script>
 </body>
 </html>
