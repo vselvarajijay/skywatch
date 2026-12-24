@@ -13,7 +13,7 @@
 
 <p align="center">
   <a href="https://vselvarajijay.github.io/skywatch/">How it was built</a> ·
-  <a href="https://vselvarajijay.github.io/skywatch/sim/">Simulator</a> ·
+  <a href="https://vselvarajijay.github.io/skywatch/sim/">Skywatch Sim</a> ·
   <a href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a> ·
   <a href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a> ·
   <a href="#quickstart">Quickstart</a> ·
@@ -168,6 +168,8 @@ actually did:
 The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the two busiest hours of the test
 month at each held-out airport, and at San Francisco (a training region, on test-month days), with a forecast every minute for every airborne aircraft, each marked right or wrong as it
 comes due; `scripts/build_replay.py` runs the model and writes that data.
+[Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/) follows one flight at a time from above, from the
+cockpit and from behind, with its actual and predicted paths.
 
 ## Research preview
 
@@ -209,11 +211,11 @@ skywatch/            the package: model, data pipeline, inference API, Hub downl
   preprocess.py      raw ADS-B + METAR to shards
   configs/           airports (from OurAirports) and the regions the model knows
 examples/            quickstart.py, evaluate.py, forecast_map.py, data_sea.yaml
-scripts/             download_data.py, build_replay.py (the project site's airspace replay)
+scripts/             download_data.py; build_replay.py and build_sim_forecasts.py (data for the site and the sim)
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change
 docs/                the project site (GitHub Pages): the data, the encoder and how it was trained
-sim/                 the browser flight replay, served at /sim/; the base for visualising evaluations
+sim/                 Skywatch Sim: flights from above, cockpit and chase, with actual and predicted paths
 ```
 
 ```bash

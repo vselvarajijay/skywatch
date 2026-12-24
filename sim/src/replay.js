@@ -5,6 +5,9 @@
   try {
     const data = JSON.parse($('payload').textContent);
     const query=new URLSearchParams(window.location.search);
+    // Skywatch Sim draws with this engine from its own page (skywatch-engine.js); opened alone, go there.
+    const simMode=Boolean(data.sim) && window.parent!==window;
+    if(data.sim && !simMode){window.location.replace('./');return;}
     const promoMap=query.get('promo')==='1' && window.parent!==window;
     if(promoMap)document.documentElement.setAttribute('data-promo-map','');
     const iadActive=(query.get('airport') || (query.has('recording')?'':window.openai?.widgetState?.modelContent?.airport) || '').toUpperCase()==='IAD';
@@ -730,6 +733,7 @@
     if(selected && ['cockpit','chase'].includes(query.get('camera')))changeFlightView(query.get('camera'));
     $('play').disabled=false;
     /* @include promo-camera.js */
+    /* @include skywatch-engine.js */
     if(query.get('play')==='1' && !matchMedia('(prefers-reduced-motion:reduce)').matches)setPlay(true);
     if(selected && ['exterior','cutaway','side'].includes(query.get('inspect')))openAircraftInspection(query.get('inspect'));
     new ResizeObserver(size).observe(canvas);

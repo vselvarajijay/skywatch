@@ -22,7 +22,7 @@
       .map(part => String(part).padStart(2, '0')).join(':');
   };
   const phase = at => (flight.keyframes.findLast(key => key.time <= at) || flight.keyframes[0]).label;
-  const replayURL = new URL('index.html', location.href);
+  const replayURL = new URL('openflightpath.html', location.href);
   replayURL.search = new URLSearchParams({
     promo:'1', recording:'fog', severity:'dense', airport:'SFO', view:'airport',
     dimension:'2', track:flight.trackId, follow:'1', t:String(time), speed:'1'

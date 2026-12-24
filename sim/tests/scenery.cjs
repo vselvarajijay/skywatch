@@ -93,7 +93,7 @@ window.checkScenery=function(mode){
     const page = await browser.newPage({
       viewport: { width: 1400, height: 950 },
     });
-    await page.route("**/index.html*", async (route) => {
+    await page.route("**/openflightpath.html*", async (route) => {
       const res = await route.fetch(),
         html = await res.text(),
         mark = "    $('play').disabled=false;";

@@ -1,6 +1,6 @@
 function drawFlightViewModel(ctx,camera,contact,fog,opacity){
   const {frame,lon,lat,alt,view,heading,pitch,bank}=contact;
-  const model=aircraftMesh(frame,promoMap && contact.subject?'exterior':'traffic',contact.ground);
+  const model=aircraftMesh(frame,(promoMap || simMode) && contact.subject?'exterior':'traffic',contact.ground);
   const angle=heading*radians, climb=pitch*radians;
   const eastPerM=1/(111319.49*Math.max(.01,Math.cos(lat*radians))), northPerM=1/111319.49;
   const east=camera.toView(lon+eastPerM,lat,alt),north=camera.toView(lon,lat+northPerM,alt),up=camera.toView(lon,lat,alt+1/.3048);

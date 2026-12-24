@@ -16,5 +16,5 @@ __pycache__/
 .env
 *.token
 
-# the replay archive is fetched at deploy time (see .github/workflows/pages.yml)
+# needed only to rebuild sim/engine.html (see sim/README.md)
 /sim/bay-airspace-data.zip

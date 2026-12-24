@@ -79,7 +79,7 @@ window.terrainSnapshot = async allow => {
 async function check(engine) {
   const browser = await engine.launch();
   try {
-    const source = readFileSync(resolve(__dirname, '../index.html'), 'utf8');
+    const source = readFileSync(resolve(__dirname, '../openflightpath.html'), 'utf8');
     assert(source.includes(ready));
     const html = source.replace(ready, probe + ready);
     const approach = 'view=surface&airport=SFO&track=3c6703&t=2011&camera=cockpit&buildings=0';
@@ -102,7 +102,7 @@ async function check(engine) {
         await page.route('**/*', route => route.request().isNavigationRequest()
           ? route.fulfill({contentType:'text/html',body:html}) : route.abort());
         const open = async query => {
-          await page.goto('http://localhost/index.html?' + query);
+          await page.goto('http://localhost/openflightpath.html?' + query);
           await page.waitForFunction(() => window.terrainSnapshot && !document.querySelector('#bf-play').disabled);
         };
         const compare = async label => {

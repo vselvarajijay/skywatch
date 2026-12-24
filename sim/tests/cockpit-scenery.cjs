@@ -74,7 +74,7 @@ async function check(engine,width){
   try{
     const page=await browser.newPage({viewport:{width,height:840},reducedMotion:'reduce'});
     const errors=[];page.on('pageerror',e=>errors.push(e.message));
-    await page.route('**/index.html*',async route=>{
+    await page.route('**/openflightpath.html*',async route=>{
       const response=await route.fetch(),start='    const query=new URLSearchParams(window.location.search);';
       const html=await response.text();
       assert(html.includes(start));

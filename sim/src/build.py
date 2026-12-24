@@ -1,4 +1,8 @@
-"""Rebuild the standalone Bay Area replay from its source, tiles and data bundle."""
+"""Build the replay page from its source, tiles and data bundle.
+
+    python3 src/build.py           # engine.html: what Skywatch Sim (index.html) draws with
+    python3 src/build.py --full    # openflightpath.html: the original replay, with its own controls and every recording
+"""
 
 import argparse
 import base64
@@ -48,7 +52,7 @@ def compressed_json(path):
     return as_base64(buffer.getvalue())
 
 
-def replay_payload(bundle):
+def replay_payload(bundle, full):
     def document(name):
         return json.loads(bundle.read(name))
 
@@ -104,6 +108,10 @@ def replay_payload(bundle):
         'layouts': encoded('surface/layouts.json.gz'),
         'surfaceNote': SURFACE_NOTE,
     }
+    if not full:
+        # The Bay recording alone: the Dulles and fog recordings are over a third of the page.
+        data['sim'] = True
+        return json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')
     data['iad'] = {
         'geography': as_base64((DATA / 'iad-geography.json.gz').read_bytes()),
         'roads': as_base64((DATA / 'iad-roads.json.gz').read_bytes()),
@@ -133,7 +141,7 @@ def replay_payload(bundle):
     return json.dumps(data, separators=(',', ':')).replace('<', r'\u003c')
 
 
-def render():
+def render(full=False):
     def include(match):
         return (SRC / match[1]).read_text(encoding='utf-8')
 
@@ -147,7 +155,7 @@ def render():
     css = '\n'.join([font_face, *((SRC / f).read_text(encoding='utf-8') for f in STYLE_FILES)])
 
     with ZipFile(BUNDLE) as bundle:
-        payload = replay_payload(bundle)
+        payload = replay_payload(bundle, full)
     replay = (SRC / 'replay.fragment.html').read_text(encoding='utf-8')
     controls = json.loads((SRC / 'shadcn-controls.json').read_text(encoding='utf-8'))
     replay = re.sub(r'{{ui_(\w+)}}', lambda match: controls[match[1]], replay)
@@ -161,10 +169,12 @@ def render():
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--output', type=Path, default=ROOT / 'index.html')
-    output = parser.parse_args().output
-    page = render()
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--full', action='store_true', help='build the original replay instead')
+    parser.add_argument('--output', type=Path)
+    args = parser.parse_args()
+    output = args.output or ROOT / ('openflightpath.html' if args.full else 'engine.html')
+    page = render(args.full)
     with tempfile.NamedTemporaryFile(dir=output.parent, delete=False) as handle:
         temp = Path(handle.name)
     try:

@@ -133,7 +133,7 @@ async function check(engine,width){
 
     // Removing the optional motion field still allows a continuous replay
     // from the actual satellite images, including its final observation.
-    await page.route('**/index.html?recording=fog*',async route=>{
+    await page.route('**/openflightpath.html?recording=fog*',async route=>{
       const response=await route.fetch(),html=await response.text();
       const entry="const data = JSON.parse($('payload').textContent);";
       assert(html.includes(entry));

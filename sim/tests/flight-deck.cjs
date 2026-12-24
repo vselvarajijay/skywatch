@@ -58,7 +58,7 @@ async function check(engine,width,options={}){
       const original=HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext=function(kind,...rest){return kind==='webgl2'?null:original.call(this,kind,...rest);};
     });
-    await page.route('**/index.html*',async route=>{
+    await page.route('**/openflightpath.html*',async route=>{
       const response=await route.fetch(),ready="    $('play').disabled=false;",html=await response.text();
       assert(html.includes(ready));
       await route.fulfill({response,body:html.replace(ready,probe+ready)});

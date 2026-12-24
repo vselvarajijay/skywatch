@@ -1,0 +1,252 @@
+// Skywatch Sim: the page. The engine (engine.html, in a hidden frame) holds the recording and the forecasts and
+// paints the three canvases; this file holds the clock, the flight, the cameras and the controls.
+(() => {
+  const $ = id => document.getElementById(id);
+  const RIGHT_NM = 3;                       // the same line between right and wrong as the project site's replay
+  const RATES = [1, 5, 15, 30];
+  const AHEAD = [1, 5, 10, 15];
+  const DURATION = 10799;
+  // Where to start: flights the model reads well and flights it does not. Times are seconds after noon.
+  const SCENES = [
+    {id: 'a5d623', at: 1350, name: 'UAL1375, landing at SFO'},
+    {id: '899037', at: 10260, name: 'EVA018, Boeing 777 into SFO'},
+    {id: 'a211ef', at: 8640, name: 'SWA2988, landing at Oakland'},
+    {id: 'acfc6b', at: 7680, name: 'SKW6007, departing SFO for Monterey'},
+    {id: 'a06e11', at: 7320, name: 'DAL1254, departing San Jose'},
+    {id: 'c066fb', at: 4740, name: 'ACA564, arriving from Vancouver'},
+  ];
+  const stage = $('stage'), flight = $('flight'), seek = $('seek'), play = $('play');
+  const query = new URLSearchParams(location.search);
+  const wanted = SCENES.find(s => s.id === query.get('flight')) || SCENES[0];
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+  const number = (key, fallback, allowed) => {
+    const v = Number(query.get(key));
+    return query.has(key) && Number.isFinite(v) && (!allowed || allowed.includes(v)) ? v : fallback;
+  };
+  let sim = null, playing = false, dirty = true, last = 0;
+  let id = /^[0-9a-f]{6}$/.test(query.get('flight') || '') ? query.get('flight') : wanted.id;
+  let time = clamp(number('t', wanted.at), 0, DURATION);
+  let ahead = number('ahead', 5, AHEAD), rate = number('speed', 5, RATES);
+  let mapView = {radiusNm: null, lat: null, lon: null}, radius = 20, scenery = -1, lostFor = 0, listed = '';
+  const look = {cockpit: {yaw: 0, pitch: 0, zoom: 1}, chase: {yaw: 0, pitch: 0, zoom: 1}};
+
+  const clock = t => {
+    const s = Math.floor(t), h = 12 + Math.floor(s / 3600);
+    return `${h > 12 ? h - 12 : h}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(s % 60).padStart(2, '0')} pm`;
+  };
+  function segment(box, values, text, get, set) {
+    for (const v of values) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.textContent = text(v);
+      b.onclick = () => { set(v); mark(); dirty = true; };
+      box.append(b);
+    }
+    const mark = () => [...box.children].forEach((b, i) => b.setAttribute('aria-pressed', String(values[i] === get())));
+    mark();
+  }
+  segment($('ahead'), AHEAD, v => `${v} min`, () => ahead, v => { ahead = v; mapView.radiusNm = null; });
+  segment($('rate'), RATES, v => `${v}×`, () => rate, v => { rate = v; });
+
+  // ---- flights ----
+  function listFlights() {
+    const now = sim.flights(time), key = now.map(f => f.id).join() + id;
+    if (key === listed || document.activeElement === flight) return;
+    listed = key;
+    const group = (label, options) => {
+      const g = document.createElement('optgroup');
+      g.label = label;
+      for (const [text, value] of options) g.append(new Option(text, value));
+      return g;
+    };
+    const air = now.map(f => [[f.callsign, f.from || f.to ? `${f.from || '?'} → ${f.to || '?'}` : f.aircraft].filter(Boolean).join(' · '), f.id]);
+    flight.replaceChildren(group('Start here', SCENES.map((s, i) => [s.name, `scene${i}`])), group('In the air now', air));
+    const scene = SCENES.findIndex(s => s.id === id);
+    flight.value = scene >= 0 ? `scene${scene}` : id;
+  }
+  function choose(next, at = time) {
+    id = next; time = at; listed = '';
+    mapView = {radiusNm: null, lat: null, lon: null}; $('recentre').hidden = true;
+    for (const v of Object.values(look)) Object.assign(v, {yaw: 0, pitch: 0, zoom: 1});
+    lostFor = 0; dirty = true;
+  }
+  flight.onchange = () => {
+    const scene = flight.value.startsWith('scene') && SCENES[+flight.value.slice(5)];
+    flight.blur();
+    if (scene) choose(scene.id, scene.at); else choose(flight.value);
+  };
+
+  // ---- views ----
+  function feature(name) {
+    stage.dataset.main = name;
+    for (const v of stage.querySelectorAll('.view')) {
+      const main = v.dataset.view === name;
+      v.classList.toggle('main', main);
+      const b = v.querySelector('.name');
+      b.tabIndex = main ? -1 : 0;
+      if (main) b.removeAttribute('aria-label'); else b.setAttribute('aria-label', `Enlarge ${b.textContent}`);
+    }
+    dirty = true;
+  }
+  for (const v of stage.querySelectorAll('.view')) v.querySelector('.name').onclick = () => feature(v.dataset.view);
+  feature(['map', 'cockpit', 'chase'].includes(query.get('view')) ? query.get('view') : 'chase');
+  new ResizeObserver(() => { dirty = true; }).observe(stage);
+
+  function zoomMap(factor) {
+    mapView.radiusNm = clamp((mapView.radiusNm ?? radius) * factor, 0.5, 90);
+    $('recentre').hidden = false; dirty = true;
+  }
+  $('zoom-in').onclick = () => zoomMap(1 / 1.5);
+  $('zoom-out').onclick = () => zoomMap(1.5);
+  $('recentre').onclick = () => { mapView = {radiusNm: null, lat: null, lon: null}; $('recentre').hidden = true; dirty = true; };
+  function panMap(dx, dy) {
+    const c = $('map'), p = sim.unproject(c.clientWidth / 2 - dx, c.clientHeight / 2 - dy);
+    mapView.lat = p.lat; mapView.lon = p.lon; mapView.radiusNm ??= radius;
+    $('recentre').hidden = false; dirty = true;
+  }
+  // Drag to pan the map or look around, pinch to zoom, wheel to zoom in the large view, double-click to reset.
+  for (const name of ['map', 'cockpit', 'chase']) {
+    const c = $(name), fingers = new Map();
+    let moved = 0, spread = 0;
+    const zoom = f => {
+      if (name === 'map') zoomMap(1 / f);
+      else look[name].zoom = clamp(look[name].zoom * f, name === 'chase' ? 0.35 : 1, 4);
+      dirty = true;
+    };
+    const gap = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    c.addEventListener('pointerdown', e => {
+      if (!sim || e.button) return;
+      c.setPointerCapture(e.pointerId); fingers.set(e.pointerId, {x: e.clientX, y: e.clientY});
+      if (fingers.size === 1) moved = 0; else spread = gap();
+    });
+    c.addEventListener('pointermove', e => {
+      const f = fingers.get(e.pointerId);
+      if (!f) return;
+      const dx = e.clientX - f.x, dy = e.clientY - f.y;
+      f.x = e.clientX; f.y = e.clientY; moved += Math.hypot(dx, dy);
+      if (fingers.size === 2) { const g = gap(); if (spread > 10) zoom(g / spread); spread = g; return; }
+      if (moved < 5) return;
+      if (name === 'map') panMap(dx, dy);
+      else {
+        const v = look[name], s = (name === 'chase' ? 0.4 : 0.12) / (name === 'chase' ? 1 : v.zoom);
+        v.yaw = ((v.yaw - dx * s + 540) % 360) - 180;
+        v.pitch = clamp(v.pitch + dy * s * (name === 'chase' ? -1 : 1), -55, 40);
+      }
+      dirty = true;
+    });
+    const up = e => {
+      const tap = fingers.delete(e.pointerId) && !fingers.size && moved < 5 && e.type === 'pointerup';
+      if (tap && name === 'map') {
+        const box = c.getBoundingClientRect();
+        const hit = sim.pick(e.clientX - box.left, e.clientY - box.top, e.pointerType === 'touch' ? 24 : 14);
+        if (hit && hit !== id) choose(hit);
+      }
+    };
+    c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+    c.addEventListener('wheel', e => {
+      if (!sim || stage.dataset.main !== name) return;
+      e.preventDefault(); zoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.002));
+    }, {passive: false});
+    c.addEventListener('dblclick', () => {
+      if (name === 'map') $('recentre').click(); else Object.assign(look[name], {yaw: 0, pitch: 0, zoom: 1});
+      dirty = true;
+    });
+  }
+
+  // ---- readouts ----
+  const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
+  const scores = AHEAD.map(m => {
+    const li = document.createElement('li');
+    li.append(`${m} min ago`, document.createElement('b'));
+    $('scores').append(li);
+    return li;
+  });
+  function readout(s) {
+    text($('callsign'), s.callsign);
+    const route = s.from || s.to ? `${s.from || '?'} → ${s.to || '?'}` : '';
+    text($('route'), [route, s.aircraft].filter(Boolean).join(' · '));
+    text($('altitude'), s.ground ? 'on ground' : Number.isFinite(s.altitude) ? `${(Math.round(s.altitude / 25) * 25).toLocaleString('en-US')} ft` : '–');
+    text($('speed'), Number.isFinite(s.speed) ? `${Math.round(s.speed)} kt` : '–');
+    const fpm = Number.isFinite(s.verticalRate) ? Math.round(s.verticalRate / 50) * 50 : null;
+    text($('climb'), fpm === null ? '–' : `${fpm > 0 ? '+' : fpm < 0 ? '−' : ''}${Math.abs(fpm).toLocaleString('en-US')} fpm`);
+    AHEAD.forEach((m, i) => {
+      const o = s.outcomes.find(q => q.minutes === m), li = scores[i], known = o && o.nm !== null, right = known && o.nm <= RIGHT_NM;
+      li.className = known ? (right ? 'hit' : 'miss') : '';
+      text(li.lastChild, known ? `${right ? '✓' : '✕'} ${o.nm.toFixed(1)} nm` : '–');
+      li.title = known ? `The forecast made ${m} min earlier was ${o.nm.toFixed(1)} nm from the actual position: ${right ? 'right' : 'wrong'}` : 'No forecast for this flight was old enough to check';
+    });
+  }
+
+  // ---- playback ----
+  function setPlaying(on) { playing = on; dirty = true; play.setAttribute('aria-label', on ? 'Pause' : 'Play'); last = performance.now(); }
+  function seekTo(t) { time = clamp(t, 0, DURATION); lostFor = 0; dirty = true; }
+  play.onclick = () => { if (!playing && time >= DURATION) seekTo(0); setPlaying(!playing); };
+  $('back').onclick = () => seekTo(time - 30);
+  $('forward').onclick = () => seekTo(time + 30);
+  seek.oninput = () => seekTo(+seek.value);
+  document.addEventListener('keydown', e => {
+    if (!sim || e.altKey || e.ctrlKey || e.metaKey || e.target.closest('input,select')) return;
+    if (e.key === ' ') { if (e.target.closest('button,a')) return; play.click(); }
+    else if (e.key === 'ArrowLeft') seekTo(time - 30);
+    else if (e.key === 'ArrowRight') seekTo(time + 30);
+    else if (e.key === '+' || e.key === '=') zoomMap(1 / 1.5);
+    else if (e.key === '-') zoomMap(1.5);
+    else return;
+    e.preventDefault();
+  });
+  document.addEventListener('visibilitychange', () => { last = performance.now(); });
+
+  // The large view is painted every time; while playing, the two small ones take turns.
+  let turn = 0;
+  function paint() {
+    const small = ['map', 'cockpit', 'chase'].filter(v => v !== stage.dataset.main), skip = playing ? small[turn++ % 2] : '';
+    const canvas = name => name === skip ? null : $(name);
+    const s = sim.render({time, id, minutes: ahead, within: RIGHT_NM, playing, map: canvas('map'), cockpit: canvas('cockpit'), chase: canvas('chase'), mapView, look});
+    if (!s) { choose(SCENES[0].id, SCENES[0].at); return; }
+    radius = s.radiusNm;
+    readout(s);
+    text($('clock'), clock(time));
+    seek.value = String(time);
+    seek.setAttribute('aria-valuetext', clock(time));
+    listFlights();
+    document.body.dataset.painted = String(time);
+    return s;
+  }
+  let nextScene = SCENES.indexOf(wanted);
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const step = Math.min(0.25, Math.max(0, now - last) / 1000);
+    if (playing) {
+      time += step * rate; dirty = true;
+      if (time >= DURATION) { time = DURATION; setPlaying(false); }
+    }
+    last = now;
+    if (scenery !== sim.scenery) { scenery = sim.scenery; dirty = true; }
+    if (!dirty) return;
+    dirty = false;
+    const s = paint();
+    // Five seconds after the flight has landed or left the recording, go on to the next one.
+    if (playing && s) {
+      lostFor = s.ground || s.waiting || !s.forecast ? lostFor + step : 0;
+      if (lostFor > 5) {
+        const at = SCENES.findIndex(q => q.id === id);
+        nextScene = ((at >= 0 ? at : nextScene) + 1) % SCENES.length;
+        choose(SCENES[nextScene].id, SCENES[nextScene].at);
+      }
+    }
+  }
+  const engine = $('engine');
+  const slow = setTimeout(() => { if (!sim) text($('loading'), 'Still loading. If nothing appears, reload the page.'); }, 60000);
+  window.addEventListener('skywatch-sim-ready', () => {
+    if (sim) return;
+    clearTimeout(slow);
+    sim = engine.contentWindow.skywatchSim;
+    for (const c of [flight, seek, play, $('back'), $('forward')]) c.disabled = false;
+    paint();
+    $('loading').hidden = true;
+    stage.setAttribute('aria-busy', 'false');
+    window.skywatch = {get time() { return time; }, get flight() { return id; }, seek: seekTo};
+    setPlaying(query.get('play') !== '0' && !matchMedia('(prefers-reduced-motion: reduce)').matches);
+    requestAnimationFrame(frame);
+  });
+  engine.src = 'engine.html';
+})();

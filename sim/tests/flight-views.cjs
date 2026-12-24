@@ -25,7 +25,7 @@ async function check(engine, width) {
     const page = await browser.newPage({ viewport: {width, height:860}, reducedMotion:'reduce' });
     const errors=[];
     page.on('pageerror', error=>errors.push(error.message));
-    await page.route('**/index.html*', async route=>{
+    await page.route('**/openflightpath.html*', async route=>{
       const response=await route.fetch();
       const body=(await response.text()).replace("    $('play').disabled=false;",probe+"    $('play').disabled=false;");
       await route.fulfill({response,body});

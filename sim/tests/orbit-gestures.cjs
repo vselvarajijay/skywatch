@@ -64,7 +64,7 @@ async function run(engine) {
     const errors = [],
       out = [];
     p.on("pageerror", (e) => errors.push(e.stack));
-    await p.route("**/index.html*", async (route) => {
+    await p.route("**/openflightpath.html*", async (route) => {
       const res = await route.fetch(),
         html = await res.text(),
         marker = "    $('play').disabled=false;";

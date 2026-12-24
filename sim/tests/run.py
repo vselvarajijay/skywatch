@@ -2,6 +2,7 @@
 
 import os
 import subprocess
+import sys
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -28,13 +29,16 @@ class QuietHandler(SimpleHTTPRequestHandler):
 
 def main():
     check_archive()
+    # The original replay is not checked in; most of these tests drive its controls.
+    subprocess.run([sys.executable, PROJECT / "src" / "build.py", "--full"], check=True)
     handler = partial(QuietHandler, directory=PROJECT)
     with ThreadingHTTPServer(("127.0.0.1", 0), handler) as server:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         port = server.server_address[1]
-        env = {**os.environ, "FLIGHTPATH_URL": f"http://127.0.0.1:{port}/index.html"}
+        env = {**os.environ, "FLIGHTPATH_URL": f"http://127.0.0.1:{port}/openflightpath.html"}
         try:
             for args in [
+                ["skywatch-sim.cjs"],
                 ["orbit-math.cjs"],
                 ["render-cadence.cjs"],
                 ["ground-to-air.cjs"],
