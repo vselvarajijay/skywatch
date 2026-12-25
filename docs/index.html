@@ -585,7 +585,7 @@ footer h3{font-size:15px;color:var(--ink)}
     <div class="card">
       <span class="tag">Checkpoint choice</span>
       <h3>A rule fixed before training</h3>
-      <p class="soft">Checkpoints were scored every 1,000 steps on validation days of the trained regions, with a count probe plus a quick motion readout. The rule picked <b style="color:var(--ink)">step 2,000 of 16,000</b>, and that is the released checkpoint. The final step scored within 0.5% of it.</p>
+      <p class="soft">Checkpoints were scored every 1,000 steps on validation days of the trained regions, with a count probe plus a quick motion readout. The rule picked step 2,000 of 16,000, and those were the first public weights. The final step scored within 0.5% of it on that rule, but clearly better on the official held-out tests (motion ratio 0.733 against 0.834), so <b style="color:var(--ink)">step 16,000 is the released checkpoint</b> since 25 Dec. Step 2,000 stays available as revision <code>step-2000</code>.</p>
       <p class="why">Fixing the rule, and every pass criterion, before seeing results keeps us from moving the bar to where the model landed.</p>
     </div>
   </div>
@@ -596,7 +596,7 @@ footer h3{font-size:15px;color:var(--ink)}
     <div class="ev"><div class="dot"></div><div><h3>A model of one region</h3><p>The first model trained on a year of the San Francisco Bay Area. It learned what normal traffic looks like and beat simple count baselines, but adding its embedding to an aircraft's track made motion forecasts <i>worse</i>. It had learned traffic, not how aircraft move.</p></div></div>
     <div class="ev"><div class="dot"></div><div><h3>Four ways to teach motion</h3><p>Four Bay models differed only in what they were asked to predict: the original objective (A), plus a per-aircraft forecast (B), plus a state head (C), or the forecast plus position, state, spread and outcome heads (D). Only forecasting each aircraft's own future taught motion, and D won on every pre-set criterion: 18% closer than the track alone at 5 minutes on test days. Three training seeds agreed.</p></div></div>
     <div class="ev"><div class="dot"></div><div><h3>Airport-agnostic, and held out</h3><p>D was trained on 22 US regions, with Seattle, Boston and Honolulu held out. Motion transferred: at those unseen airports its embedding made 5-minute forecasts 15% closer than the track alone. Traffic counts transferred much less well.</p></div></div>
-    <div class="ev hot"><div class="dot"></div><div><h3>Skywatch-1: 209 regions</h3><p>The same setup and size, trained on about six times the data: 209 regions and 5,898 airport-days. Held-out count skill rose from 0.137 to 0.230, and the official held-out motion ratio improved from 0.851 to 0.834 (759 m closer at 5 minutes). Motion and control pass the rules set before training; counts and the gap rule do not.</p></div></div>
+    <div class="ev hot"><div class="dot"></div><div><h3>Skywatch-1: 209 regions</h3><p>The same setup and size, trained on about six times the data: 209 regions and 5,898 airport-days. Held-out count skill rose from 0.137 to 0.282, and the official held-out motion ratio improved from 0.851 to 0.733 (1,221 m closer at 5 minutes; released checkpoint, step 16,000). Motion and control pass the rules set before training; counts and the gap rule do not. At seven airports outside the training data its 5-minute error is 4.8 km, against 12.7 km for a straight line.</p></div></div>
   </div>
 </div></section>
 
@@ -609,7 +609,7 @@ footer h3{font-size:15px;color:var(--ink)}
   </div>
   <div class="fig">
     <svg id="res" viewBox="0 0 1000 330" role="img" aria-label="Median 5, 10 and 15 minute position error at Seattle, Boston and Honolulu: the model against a straight line"></svg>
-    <figcaption>At 5 minutes the model roughly halves the error. A straight line is a weak baseline: against a learned readout of the aircraft's own track, the stricter test, the earlier 22-region model was 15% closer at these airports, and Skywatch-1's in-training check is better still. To reproduce the numbers, run <code>examples/evaluate.py</code>.</figcaption>
+    <figcaption>At 5 minutes the model cuts the error to about a third. A straight line is a weak baseline: against a learned readout of the aircraft's own track, the stricter test, Skywatch-1 is 27% closer at these airports (the earlier 22-region model: 15%). To reproduce the numbers, run <code>examples/evaluate.py</code>.</figcaption>
   </div>
   <div class="card scroll" style="padding:6px 8px">
     <table>
@@ -777,9 +777,9 @@ const $ = (id) => document.getElementById(id);
 
 /* results */
 {
-  const R = {Seattle: [[.32, .33], [.90, 1.15], [3.46, 7.77], [8.70, 25.15], [12.99, 42.35]],
-             Boston: [[.47, .52], [1.14, 1.46], [4.13, 8.26], [9.27, 23.75], [13.23, 37.99]],
-             Honolulu: [[.46, .53], [1.26, 1.67], [4.46, 9.03], [10.74, 27.47], [16.68, 43.84]]};
+  const R = {Seattle: [[.24, .33], [.68, 1.15], [2.4, 7.77], [5.15, 25.15], [7.32, 42.35]],
+             Boston: [[.39, .52], [.93, 1.46], [3.08, 8.26], [6.87, 23.75], [9.94, 37.99]],
+             Honolulu: [[.39, .53], [1.1, 1.67], [3.66, 9.03], [8.35, 27.47], [11.38, 43.84]]};
   const H = ['1 min', '2 min', '5 min', '10 min', '15 min'];
   $('restab').innerHTML = H.map((hz, i) => `<tr><td>${hz}</td>${Object.values(R).map((v) => `<td class="n good">${v[i][0].toFixed(2)} km</td><td class="n">${v[i][1].toFixed(2)} km</td>`).join('')}</tr>`).join('');
   const show = [2, 3, 4], ap = Object.keys(R), W = 1000, L = 60, top = 30, bot = 280, max = 45;

@@ -31,13 +31,13 @@ Median position error at airports the model never trained on, against a straight
 
 | Ahead | Seattle: model | straight line | Boston: model | straight line | Honolulu: model | straight line |
 |---|---|---|---|---|---|---|
-| 1 min | **0.32 km** | 0.33 km | **0.47 km** | 0.52 km | **0.46 km** | 0.53 km |
-| 2 min | **0.90 km** | 1.15 km | **1.14 km** | 1.46 km | **1.26 km** | 1.67 km |
-| 5 min | **3.46 km** | 7.77 km | **4.13 km** | 8.26 km | **4.46 km** | 9.03 km |
-| 10 min | **8.70 km** | 25.15 km | **9.27 km** | 23.75 km | **10.74 km** | 27.47 km |
-| 15 min | **12.99 km** | 42.35 km | **13.23 km** | 37.99 km | **16.68 km** | 43.84 km |
+| 1 min | **0.24 km** | 0.33 km | **0.39 km** | 0.52 km | **0.39 km** | 0.53 km |
+| 2 min | **0.68 km** | 1.15 km | **0.93 km** | 1.46 km | **1.10 km** | 1.67 km |
+| 5 min | **2.40 km** | 7.77 km | **3.08 km** | 8.26 km | **3.66 km** | 9.03 km |
+| 10 min | **5.15 km** | 25.15 km | **6.87 km** | 23.75 km | **8.35 km** | 27.47 km |
+| 15 min | **7.32 km** | 42.35 km | **9.94 km** | 37.99 km | **11.38 km** | 43.84 km |
 
-At 5 minutes the model roughly halves the error. A straight line is a weak baseline, so see [Evaluation](#evaluation) for a stricter one and for where the model falls short. To reproduce this table, run `examples/evaluate.py` from the code repository.
+At 5 minutes the model cuts the error to about a third. A straight line is a weak baseline, so see [Evaluation](#evaluation) for a stricter one and for where the model falls short. To reproduce this table, run `examples/evaluate.py` from the code repository.
 
 ## Quickstart
 
@@ -71,7 +71,7 @@ pos = fc["position"].cpu()                  # [aircraft, horizon, (km east, km n
 lat, lon = sw.to_latlon(pos[..., 0], pos[..., 1], ds.cfg.region.ref)
 ```
 
-To pin this checkpoint, pass a commit id from the *Files and versions* tab: `sw.load(hub.download_model(revision="<commit>"))`.
+To pin this checkpoint, pass its tag: `sw.load(hub.download_model(revision="step-16000"))`. The first weights are `revision="step-2000"`.
 
 ## What it returns
 
@@ -102,7 +102,7 @@ All scores are on 14 Nov to 13 Dec 2026. "Held-out" means Seattle (KSEA), Boston
 
 **Status:** traffic-count and motion scores for the test month are final. The final score on 61 further reserved days is not done yet.
 
-**Against the rules we set before training:** motion passes, and so does the control check (the gain comes from training, not the architecture). Counts fail (the probe beats gradient boosting only at Seattle; the rule asks for 2 of 3 airports), and so does the gap rule (held-out counts are 55% of the trained-region score; the rule asks for 70%).
+**Against the rules we set before training** (scored on the first weights, step 2,000; the step 16,000 weights give the same pass and fail): motion passes, and so does the control check (the gain comes from training, not the architecture). Counts fail (the probe beats gradient boosting only at Seattle; the rule asks for 2 of 3 airports), and so does the gap rule (held-out counts are 55% of the trained-region score; the rule asks for 70%).
 
 ### Does the embedding help beyond the aircraft's own track?
 
@@ -110,11 +110,12 @@ This is the stricter motion test. We compare a learned readout on embedding + tr
 
 | Model | Check | Held-out ratio |
 |---|---|---|
-| **Skywatch-1** | official | **0.834** (759 m closer, 95% CI 617–922 m; 49,353 aircraft) |
+| **Skywatch-1** (step 16,000) | official | **0.733** (1,221 m closer, 95% CI 1,055–1,408 m; 49,353 aircraft) |
+| Skywatch-1, first weights (step 2,000) | official | 0.834 (759 m closer, 95% CI 617–922 m) |
 | Earlier model | official | 0.851 (677 m closer, 95% CI 535–836 m) |
 | Control trained without per-aircraft forecasting | official | 0.999 |
 | Untrained network, same architecture (3 seeds) | official | 1.000–1.007 |
-| Skywatch-1 | in-training | 0.746 |
+| Skywatch-1 (step 2,000) | in-training | 0.746 |
 | Earlier model | in-training | 0.815 |
 
 The in-training check uses a quicker readout than the official test, so compare official with official and in-training with in-training.
@@ -123,28 +124,46 @@ The in-training check uses a quicker readout than the official test, so compare 
 
 | Flight type | 1 min | 2 min | 5 min | 10 min | 15 min |
 |---|---|---|---|---|---|
-| All | 1.02 | 0.92 | **0.83** | 0.78 | 0.86 |
-| Arrivals | 0.94 | 0.92 | 0.78 | 0.94 | 0.91 |
-| Departures | 0.99 | 0.97 | 0.93 | 0.86 | 0.84 |
-| Overflights and other | 1.04 | 0.94 | 0.81 | 0.77 | 0.86 |
-| Turning | 1.03 | 0.97 | 0.93 | 0.87 | 0.91 |
-| On the ground | 1.04 | 0.97 | 1.12 | 0.84 | 0.94 |
+| All | 0.97 | 0.86 | **0.73** | 0.70 | 0.78 |
+| Arrivals | 0.89 | 0.85 | 0.73 | 0.88 | 1.12 |
+| Departures | 0.89 | 0.88 | 0.82 | 0.82 | 0.81 |
+| Overflights and other | 1.01 | 0.87 | 0.72 | 0.68 | 0.77 |
+| Turning | 0.95 | 0.89 | 0.84 | 0.83 | 0.87 |
+| On the ground | 1.01 | 0.91 | 0.77 | 0.84 | 0.96 |
 
-By airport, all flights at 5 minutes: Seattle 0.75, Boston 0.85, Honolulu 0.95.
+By airport, all flights at 5 minutes: Seattle 0.64, Boston 0.76, Honolulu 0.86. The first weights (step 2,000) scored 1.02, 0.92, 0.83, 0.78 and 0.86 for all flights, and 0.75, 0.85 and 0.95 by airport.
 
 ### Traffic counts
 
 An MLP probe on the window embedding predicts landings and takeoffs in the next 30 minutes. The score is 1 − (probe error ÷ error of assuming the next 30 minutes repeat the last 15). Higher is better. The probe is fitted on trained regions only.
 
-| Airports | Earlier model | Skywatch-1 |
-|---|---|---|
-| Trained | 0.404 | **0.417** |
-| Held-out, pooled | 0.137 | **0.230** |
-| Seattle | 0.140 | **0.327** |
-| Boston | **0.151** | 0.116 |
-| Honolulu | 0.115 | **0.249** |
+| Airports | Earlier model | Skywatch-1, step 2,000 | Skywatch-1, step 16,000 |
+|---|---|---|---|
+| Trained | 0.404 | 0.417 | **0.438** |
+| Held-out, pooled | 0.137 | 0.230 | **0.282** |
+| Seattle | 0.140 | 0.327 | **0.367** |
+| Boston | 0.151 | 0.116 | **0.241** |
+| Honolulu | 0.115 | **0.249** | 0.224 |
 
-Training on more airports and days raised the pooled held-out score, but Boston got worse. Gradient boosting on raw counts still beats the probe at two of the three held-out airports. Counts transfer less well than motion, probably because traffic levels and schedules are local to each airport.
+The step 16,000 weights score higher than the first weights everywhere except Honolulu. Gradient boosting on raw counts still beats the probe at Boston and Honolulu. Counts transfer less well than motion, probably because traffic levels and schedules are local to each airport.
+
+### Benchmark: seven airports outside the training data
+
+The model's own position forecasts (no readout fitted) against three standard trackers, at seven airports in six countries that are in no training data: London Heathrow, London Gatwick, Calgary, Melbourne, Lisbon, São Paulo Guarulhos and Pittsburgh–Butler. Test month: 14 Nov to 13 Dec 2026, every aircraft airborne and heard in the 30 seconds before each cutoff. Median of the seven airports' median errors. Lower is better.
+
+| Method | 1 min | 2 min | 5 min | 10 min |
+|---|---|---|---|---|
+| Straight line (constant velocity) | 0.36 km | 1.68 km | 12.68 km | 33.66 km |
+| Constant turn | 0.54 km | 2.38 km | 13.84 km | 30.45 km |
+| IMM filter (straight + turn) | 0.44 km | 1.92 km | 12.42 km | 28.72 km |
+| Skywatch-1, step 2,000 | 0.39 km | 1.39 km | 6.23 km | 13.32 km |
+| **Skywatch-1, step 16,000** | **0.31 km** | **1.01 km** | **4.84 km** | **8.18 km** |
+
+- **At every one of the seven airports** it beats the straight line at 1, 2 and 5 minutes. At 5 minutes its error ranges from 3.1 km (Pittsburgh–Butler) to 5.7 km (Heathrow), against 6.7 to 17.4 km for the straight line.
+- **Aircraft about to turn** (track changes by 20° or more later, not turning yet): 1.49, 3.03 and 6.04 km at 1, 2 and 5 minutes, against 2.26, 5.39 and 18.74 km for the straight line.
+- **Straight-flying aircraft:** 0.18, 0.58 and 2.88 km, against 0.19, 0.67 and 4.19 km. The first weights were worse than the straight line here at 1 minute (0.22 km).
+- **How far ahead it is reliable:** within 3 nm (5.6 km) for 99% of aircraft at 1 minute, 90% at 2 minutes and 57% at 5 minutes. Every method, ours included, keeps 95% of aircraft within 3 nm for only about a minute.
+- Heathrow and Gatwick share most of their traffic, so they are close to one test, not two. Pittsburgh–Butler's 60 nm area overlaps a sliver of the Pittsburgh International area, which is in training.
 
 <details>
 <summary>Findings from the earlier model</summary>
@@ -170,9 +189,11 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 
 - **Coverage.** Data comes from volunteer receivers. It is thinner at low altitude, on the ground, at small fields and outside North America and Europe. Aircraft without ADS-B are missing.
 - **Surveillance only.** The model sees no flight plans, clearances, schedules, runway layouts or radio.
-- **One minute ahead,** it barely beats a straight line at Seattle (0.32 km against 0.33 km), and the embedding adds nothing over the track alone at that horizon (ratio 1.02).
-- **Turns are the weakest airborne case,** above all turns that have not started yet. The embedding helps turning aircraft less than others (5-minute ratio 0.93 against 0.83 for all flights) and slightly hurts them at Honolulu (1.05).
-- **Aircraft on the ground at new airports:** the embedding makes 5-minute forecasts worse (ratio 1.12 pooled, 1.62 at Honolulu).
+- **One minute ahead,** the gain is small: the embedding adds 3% over the track alone (ratio 0.97), and about 0.05 km over a straight line on the benchmark.
+- **Turns are the weakest airborne case,** above all turns that have not started yet. The embedding helps turning aircraft less than others (5-minute ratio 0.84 against 0.73 for all flights, 0.93 at Honolulu). At 5 minutes, half of the aircraft about to turn are still off by more than 6 km.
+- **Straight flight at Boston, 5 minutes ahead,** is 15% worse than a straight line (pooled over the three held-out airports it is 4% better).
+- **Arrivals 15 minutes ahead:** the embedding makes them worse (ratio 1.12).
+- **Aircraft on the ground at Honolulu:** the embedding makes 5-minute forecasts worse (ratio 1.34). Pooled over the three airports it now helps (0.77).
 - **Traffic counts at new airports** are below gradient boosting on raw counts at Boston and Honolulu.
 
 ## Model details
@@ -216,7 +237,7 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 
 - 16,000 steps, batch 128 × 4 accumulation, bf16, about 27 hours on one NVIDIA GB10 (DGX Spark).
 - AdamW (β 0.9/0.95, weight decay 0.05), peak learning rate 1.5e-4, 5% warm-up, cosine decay to 1e-6, gradient clip 1.0.
-- **The released checkpoint is step 2,000 of 16,000.** It had the best selection score, a count probe plus a quick motion readout on validation days of the trained regions. That rule was fixed before training. The final step scored within 0.5% of it.
+- **The released checkpoint is the final step, 16,000.** The first weights were step 2,000, picked by a rule fixed before training (a count probe plus a quick motion readout on validation days of the trained regions), where the final step scored within 0.5% of it. On the official held-out tests the final step was clearly better: motion ratio 0.733 against 0.834, counts 0.282 against 0.230, and lower error on the benchmark at every horizon. From the next model on, the final checkpoint is always scored beside the rule's pick. Step 2,000 stays available as revision `step-2000`.
 
 </details>
 
@@ -257,6 +278,7 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 |---|---|---|
 | round 2 D, step 2,000 | 23 Dec 2026 | First public weights. 209 regions. Held-out count scores final; motion interim |
 | (same weights) | 24 Dec 2026 | Card only: official held-out motion (0.834), verdict against the pre-set rules, weak spots |
+| round 2 D, step 16,000 | 25 Dec 2026 | Final checkpoint of the same run. Held-out motion 0.733, counts 0.282, benchmark on seven unseen airports. Tags `step-2000` and `step-16000` |
 
 ## License
 

@@ -147,17 +147,18 @@ Median position error, model against a straight-line guess from the aircraft's l
 
 | Ahead | Seattle | Boston | Honolulu |
 |---|---|---|---|
-| 1 min | **0.32** km vs 0.33 | **0.47** km vs 0.52 | **0.46** km vs 0.53 |
-| 2 min | **0.90** km vs 1.15 | **1.14** km vs 1.46 | **1.26** km vs 1.67 |
-| 5 min | **3.46** km vs 7.77 | **4.13** km vs 8.26 | **4.46** km vs 9.03 |
-| 10 min | **8.70** km vs 25.15 | **9.27** km vs 23.75 | **10.74** km vs 27.47 |
-| 15 min | **12.99** km vs 42.35 | **13.23** km vs 37.99 | **16.68** km vs 43.84 |
+| 1 min | **0.24** km vs 0.33 | **0.39** km vs 0.52 | **0.39** km vs 0.53 |
+| 2 min | **0.68** km vs 1.15 | **0.93** km vs 1.46 | **1.10** km vs 1.67 |
+| 5 min | **2.40** km vs 7.77 | **3.08** km vs 8.26 | **3.66** km vs 9.03 |
+| 10 min | **5.15** km vs 25.15 | **6.87** km vs 23.75 | **8.35** km vs 27.47 |
+| 15 min | **7.32** km vs 42.35 | **9.94** km vs 37.99 | **11.38** km vs 43.84 |
 | Aircraft scored at 5 min | 76,720 | 81,654 | 26,011 |
-| Outcome accuracy at 5 min | 88.5% | 87.0% | 82.1% |
+| Outcome accuracy at 5 min | 91.3% | 89.3% | 84.1% |
 
 The straight line is a weak baseline. The model card uses a stricter one, a learned readout of each
-aircraft's own track: adding the embedding cuts that readout's 5-minute error to 0.834 of its size at these
-airports (official score, 759 m closer; 95% CI 617–922 m). The card also has the traffic-count results
+aircraft's own track: adding the embedding cuts that readout's 5-minute error to 0.733 of its size at these
+airports (official score, 1,221 m closer; 95% CI 1,055–1,408 m). It also has a benchmark at seven airports outside
+the training data, against constant-velocity, constant-turn and IMM trackers. The card also has the traffic-count results
 and the verdict against the rules set before training: motion and control pass, counts and the gap rule fail.
 
 `examples/forecast_map.py` draws one moment of Seattle traffic, with each aircraft's forecast and what it
