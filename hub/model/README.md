@@ -100,7 +100,9 @@ The docstrings in [`inference.py`](https://github.com/vselvarajijay/skywatch/blo
 
 All scores are on 14 Nov to 13 Dec 2026. "Held-out" means Seattle (KSEA), Boston (KBOS) and Honolulu (PHNL). "Earlier model" is the same setup trained on 22 regions and 22 days.
 
-**Status:** traffic-count scores for the test month are final. The official motion score for this checkpoint is still in progress, and the final score on 61 further reserved days is not done yet.
+**Status:** traffic-count and motion scores for the test month are final. The final score on 61 further reserved days is not done yet.
+
+**Against the rules we set before training:** motion passes, and so does the control check (the gain comes from training, not the architecture). Counts fail (the probe beats gradient boosting only at Seattle; the rule asks for 2 of 3 airports), and so does the gap rule (held-out counts are 55% of the trained-region score; the rule asks for 70%).
 
 ### Does the embedding help beyond the aircraft's own track?
 
@@ -108,12 +110,27 @@ This is the stricter motion test. We compare a learned readout on embedding + tr
 
 | Model | Check | Held-out ratio |
 |---|---|---|
-| **Skywatch-1** | in-training | **0.746** |
-| Earlier model | in-training | 0.815 |
+| **Skywatch-1** | official | **0.834** (759 m closer, 95% CI 617–922 m; 49,353 aircraft) |
 | Earlier model | official | 0.851 (677 m closer, 95% CI 535–836 m) |
-| Untrained network, same architecture | | 1.00–1.01 |
+| Control trained without per-aircraft forecasting | official | 0.999 |
+| Untrained network, same architecture (3 seeds) | official | 1.000–1.007 |
+| Skywatch-1 | in-training | 0.746 |
+| Earlier model | in-training | 0.815 |
 
-The in-training check uses a quicker readout than the official test, so compare 0.746 only with 0.815.
+The in-training check uses a quicker readout than the official test, so compare official with official and in-training with in-training.
+
+**Held-out motion ratio by flight type, this checkpoint.** Official scores, pooled over the three airports. Lower is better; above 1, the embedding hurts.
+
+| Flight type | 1 min | 2 min | 5 min | 10 min | 15 min |
+|---|---|---|---|---|---|
+| All | 1.02 | 0.92 | **0.83** | 0.78 | 0.86 |
+| Arrivals | 0.94 | 0.92 | 0.78 | 0.94 | 0.91 |
+| Departures | 0.99 | 0.97 | 0.93 | 0.86 | 0.84 |
+| Overflights and other | 1.04 | 0.94 | 0.81 | 0.77 | 0.86 |
+| Turning | 1.03 | 0.97 | 0.93 | 0.87 | 0.91 |
+| On the ground | 1.04 | 0.97 | 1.12 | 0.84 | 0.94 |
+
+By airport, all flights at 5 minutes: Seattle 0.75, Boston 0.85, Honolulu 0.95.
 
 ### Traffic counts
 
@@ -130,7 +147,7 @@ An MLP probe on the window embedding predicts landings and takeoffs in the next 
 Training on more airports and days raised the pooled held-out score, but Boston got worse. Gradient boosting on raw counts still beats the probe at two of the three held-out airports. Counts transfer less well than motion, probably because traffic levels and schedules are local to each airport.
 
 <details>
-<summary>Findings from earlier models, not repeated on this checkpoint</summary>
+<summary>Findings from the earlier model</summary>
 
 - **The motion gain carried over to new airports.** The earlier model scored 0.851 at held-out airports. A model trained only on the Bay Area scored 0.82 at its own airports.
 - **The gain came from other traffic.** Removing the other aircraft from the input lost most of it.
@@ -153,8 +170,10 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 
 - **Coverage.** Data comes from volunteer receivers. It is thinner at low altitude, on the ground, at small fields and outside North America and Europe. Aircraft without ADS-B are missing.
 - **Surveillance only.** The model sees no flight plans, clearances, schedules, runway layouts or radio.
-- **One minute ahead,** it barely beats a straight line at Seattle (0.32 km against 0.33 km).
-- **Weak spots of the earlier model,** not yet rechecked here: arrivals 15 minutes out (ratio 1.36), partly because many have landed by then, and aircraft on the ground at new airports (5-minute ratio 1.17 at Boston, 1.41 at Honolulu).
+- **One minute ahead,** it barely beats a straight line at Seattle (0.32 km against 0.33 km), and the embedding adds nothing over the track alone at that horizon (ratio 1.02).
+- **Turns are the weakest airborne case,** above all turns that have not started yet. The embedding helps turning aircraft less than others (5-minute ratio 0.93 against 0.83 for all flights) and slightly hurts them at Honolulu (1.05).
+- **Aircraft on the ground at new airports:** the embedding makes 5-minute forecasts worse (ratio 1.12 pooled, 1.62 at Honolulu).
+- **Traffic counts at new airports** are below gradient boosting on raw counts at Boston and Honolulu.
 
 ## Model details
 
@@ -237,6 +256,7 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 | Version | Date | |
 |---|---|---|
 | round 2 D, step 2,000 | 23 Dec 2026 | First public weights. 209 regions. Held-out count scores final; motion interim |
+| (same weights) | 24 Dec 2026 | Card only: official held-out motion (0.834), verdict against the pre-set rules, weak spots |
 
 ## License
 

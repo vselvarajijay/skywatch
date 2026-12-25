@@ -156,9 +156,9 @@ Median position error, model against a straight-line guess from the aircraft's l
 | Outcome accuracy at 5 min | 88.5% | 87.0% | 82.1% |
 
 The straight line is a weak baseline. The model card uses a stricter one, a learned readout of each
-aircraft's own track: adding the embedding cuts that readout's 5-minute error to 0.746 of its size at these
-airports (an in-training check; the official motion score is still in progress). The card also has the
-traffic-count results.
+aircraft's own track: adding the embedding cuts that readout's 5-minute error to 0.834 of its size at these
+airports (official score, 759 m closer; 95% CI 617–922 m). The card also has the traffic-count results
+and the verdict against the rules set before training: motion and control pass, counts and the gap rule fail.
 
 `examples/forecast_map.py` draws one moment of Seattle traffic, with each aircraft's forecast and what it
 actually did:
@@ -199,8 +199,7 @@ model = sw.load(hub.download_model(revision="<commit>"))
 region_dir = hub.download_data("sea", "2026-12-01", revision="<commit>")
 ```
 
-The commit ids are on each repo's *Files and versions* tab. Official held-out motion scoring for this
-checkpoint is still in progress; the model card will be updated when it is done.
+The commit ids are on each repo's *Files and versions* tab.
 
 ## Repository
 
