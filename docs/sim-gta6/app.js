@@ -235,24 +235,23 @@ async function loadFlights(region) {
       const t = h.tracks[p.i], up = landed(t, 0), down = landed(t, t.t.length - 1);
       return { ...p, t, name: t.f || t.id.toUpperCase(), group: !/^[A-Z]{3}\d/.test(t.f) ? 'Small and private' : down && !up ? 'Arriving' : up && !down ? 'Departing' : 'Passing through', end: Math.min(p.to + 60, t.end) };
     }).sort((a, b) => a.from - b.from);
-    h.errors = [...seen.values()].map((p) => p.errors);
+    h.errors = new Map(h.cutoffs.map((c) => [c, [...seen.values()].flatMap((p) => p.errors.get(c) || [])]));
   });
-  d.errors = pool(d.hours.flatMap((h) => h.errors));
   return d;
 }
-// How far off every prediction for one aircraft was, in nm: per horizon [the current model, step 2,000]. Left out: minutes
-// after it was last heard, and those in a silence of more than 90 s, where its real position is not known.
+// How far off each forecast for one aircraft was, by the time it was made: for every horizon the distances in nm of the
+// current model and step 2,000. Left out: minutes after it was last heard, and those in a silence of more than 90 s,
+// where its real position is not known.
 function check(t, forecasts) {
-  const out = MIN.map(() => [[], []]);
-  for (const [cut, f] of forecasts) LEAD.forEach((lead, k) => {
+  const out = new Map();
+  for (const [cut, f] of forecasts) out.set(cut, [LEAD.map((lead, k) => {
     const u = (cut + lead - t.begin) / t.step, i = Math.min(Math.floor(u), t.n - 2);
-    if (u < 0 || u > t.n - 1 || i < 0 || t.quiet[i]) return;
+    if (u < 0 || u > t.n - 1 || i < 0 || t.quiet[i]) return null;
     const x = t.sx[i] + (t.sx[i + 1] - t.sx[i]) * (u - i), z = t.sz[i] + (t.sz[i + 1] - t.sz[i]) * (u - i);
-    [f.new, f.old].forEach((s, m) => out[k][m].push(Math.hypot(s[k].x - x, s[k].z - z) / NM));
-  });
+    return [f.new, f.old].map((s) => Math.hypot(s[k].x - x, s[k].z - z) / NM);
+  })]);
   return out;
 }
-const pool = (list) => MIN.map((_, k) => [0, 1].map((m) => list.flatMap((e) => e[k][m])));
 const GROUPS = ['Arriving', 'Departing', 'Passing through', 'Small and private'];
 function prepare(t, step) {                                 // every sample on the 20 s grid, gaps bridged, altitude steps smoothed
   const k0 = t.t[0], n = t.t[t.t.length - 1] - k0 + 1, x = new Float32Array(n), z = new Float32Array(n), raw = new Float32Array(n), quiet = new Uint8Array(n);
@@ -313,6 +312,7 @@ function refresh() {
   });
   tip = tag('', '', ''); tip.hidden = true;
   $('made').textContent = cut === null ? '' : ` at 1, 2, 5, 10 and 15 minutes, predicted at ${time12(cut)}`;
+  stats();
 }
 let tip = null;
 const tag = (c, text, more) => { const d = document.createElement('div'), s = document.createElement('small'); d.className = `t ${c}`; d.textContent = text; s.textContent = more; d.append(s); $('tags').append(d); return d; };
@@ -353,7 +353,7 @@ function choose(n, p, at) {
   hour = D.hours[n]; plane = p; T = clamp(at ?? p.from, p.from, p.end); shown = null; camH = null; picked = null; span = 0;
   lastAt = where(p.t, T);
   $('flight').value = `${n}:${p.i}`; $('scrub').min = p.from; $('scrub').max = p.end; $('name').textContent = `${p.name}, ${PLACES[D.region]}`;
-  light(); stats();
+  light();
 }
 function light() {                                          // the sun stands ahead of the aircraft, a little to one side
   const a = where(plane.t, plane.from), b = where(plane.t, Math.min(plane.t.end, plane.from + 420)), ahead = Math.atan2(b.x - a.x, -(b.z - a.z));
@@ -381,23 +381,26 @@ icon(); pace(); old();
 $('play').onclick = toggle;
 $('scrub').oninput = (e) => { T = +e.target.value; camH = null; };
 $('speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; pace(); };
-$('old').onclick = () => { compare = !compare; old(); stats(); };
+$('old').onclick = () => { compare = !compare; old(); };
 $('reset').onclick = () => { yaw = HOME; lift = 0; zoom = 1; };
 $('map').onclick = () => { wide = !wide; };
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !/BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
 
 /* ---------- the error panel ---------- */
-let scope = 'all';
+let scope = 'now';
 const median = (a) => { const s = Float64Array.from(a).sort(), n = s.length; return (s[(n - 1) >> 1] + s[n >> 1]) / 2; }, mean = (a) => a.reduce((x, y) => x + y, 0) / a.length;
-function stats() {
-  const sets = compare ? [0, 1] : [0], rows = (scope === 'all' ? D.errors : plane.errors).map((e) => sets.map((m) => e[m].length ? [median(e[m]), mean(e[m])] : null));
-  const most = Math.max(...rows.flat().map((r) => r ? r[0] : 0)) || 1, n = (scope === 'all' ? D.errors : plane.errors).reduce((s, e) => s + e[0].length, 0);
+function stats() {                                          // worked out again each time the model predicts, from what it has said by then
+  const made = hour.cutoffs.filter((c) => c <= T), latest = made[made.length - 1], from = scope === 'one' ? plane.errors : hour.errors;
+  const said = (scope === 'now' ? made.slice(-1) : made).flatMap((c) => from.get(c) || []);
+  const sets = compare ? [0, 1] : [0], rows = MIN.map((_, k) => { const e = said.map((q) => q[k]).filter(Boolean); return sets.map((m) => { const a = e.map((q) => q[m]); return a.length ? [median(a), mean(a)] : null; }); });
+  const most = Math.max(...rows.flat().map((r) => r ? r[0] : 0)) || 1, n = said.length.toLocaleString('en-US');
   const cell = (r, j, m) => `<td class="${m ? 'o' : 'c'}">${r ? r[j].toFixed(1) : '–'}</td>`, span = compare ? ' colspan="2"' : '';
   $('stats').querySelector('table').innerHTML = `<thead><tr><th scope="col"${compare ? ' rowspan="2"' : ''}>Ahead</th><td${compare ? ' rowspan="2"' : ''}></td><th scope="col"${span}>Median</th><th scope="col"${span}>Average</th></tr>${
-    compare ? `<tr class="who">${'<th scope="col"><i class="c"></i>now</th><th scope="col"><i class="o"></i>2,000</th>'.repeat(2)}</tr>` : ''}</thead><tbody>${
+    compare ? `<tr class="who">${'<th scope="col"><i class="c"></i>16,000</th><th scope="col"><i class="o"></i>2,000</th>'.repeat(2)}</tr>` : ''}</thead><tbody>${
     rows.map((r, k) => `<tr><th scope="row">${MIN[k]} min</th><td class="bars" aria-hidden="true">${r.map((v, m) => `<i class="${m ? 'o' : 'c'}" style="width:${v ? Math.max(3, v[0] / most * 100) : 0}%"></i>`).join('')}</td>${
       [0, 1].map((j) => r.map((v, m) => cell(v, j, m)).join('')).join('')}</tr>`).join('')}</tbody>`;
-  $('stats').querySelector('p').textContent = `${n.toLocaleString('en-US')} predictions checked, ${scope === 'all' ? `every flight in two recorded hours at ${PLACES[D.region]}` : `all of ${plane.name}'s`}. Bars show the median.${compare ? ' Now is step 16,000.' : ''}`;
+  $('stats').querySelector('p').textContent = latest === undefined ? 'No predictions yet.' : `${
+    scope === 'now' ? `The ${n} aircraft predicted at ${time12(latest)}` : scope === 'one' ? `${plane.name}: ${n} ${said.length === 1 ? 'forecast' : 'forecasts'} up to ${time12(latest)}` : `${n} forecasts, all aircraft, ${time12(made[0])} to ${time12(latest)}`}. Bars show the median.`;
   $('stats').hidden = false;
 }
 $('scope').onclick = (e) => { if (!e.target.dataset.s) return; scope = e.target.dataset.s; for (const b of $('scope').children) b.setAttribute('aria-pressed', b === e.target); stats(); };
