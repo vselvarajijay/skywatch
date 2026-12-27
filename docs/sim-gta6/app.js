@@ -272,10 +272,12 @@ function steps(t) {
   const m = model(t.ty), stance = -m.low * t.size;
   return t.steps = Object.assign(plan(t, (i) => Math.max(0, groundAt(G, t.sx[i], t.sz[i])) + stance, m.fixed), { ground: G, stance });
 }
-// The moving parts and lights of an aircraft at p, turning by the change of bank and pitch over the next moments.
-function crew(t, p, quick, bank = 0, climb = 0, turn = 0) {
+// The moving parts and lights of an aircraft at p. The controls are worked out from how it moves, in radians and radians
+// a second: ailerons roll it, the elevator lifts the nose and holds it up in a turn, the rudder follows the turn. They
+// are drawn larger than an airliner's really are in cruise, to be seen from behind.
+function crew(t, p, quick, bank = 0, rolling = 0, climb = 0, turn = 0) {
   const k = steps(t), a = state(t, k, T, p.y - Math.max(0, groundAt(G, p.x, p.z)) - k.stance, quick);
-  return { ...a, move: [a.gear, a.doors, a.flaps, a.spoilers, clamp(bank * 6, -1, 1), clamp(climb * 8 + (a.on ? 0 : a.nose * 3), -1, 1), clamp(turn * 5, -1, 1)] };
+  return { ...a, move: [a.gear, a.doors, a.flaps, a.spoilers, Math.tanh(rolling * 16), Math.tanh(climb * 14 + (a.on ? 0 : a.nose * 2.5 + Math.abs(bank) * 1.5)), Math.tanh(turn * 14 + rolling * 5)] };
 }
 function others() {
   const out = [];
@@ -285,7 +287,8 @@ function others() {
     const e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
     if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, ty: t.ty, paint: t.paint, crew: crew(t, a, v > 1) }); continue; }
     t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
-    const c = crew(t, a, true); out.push({ ...a, t, heading: t.parked, pitch: c.on ? c.nose : Math.atan2(e.y - b.y, v * 4) + c.nose, scale: t.size, ty: t.ty, paint: t.paint, crew: c });
+    const turn = v > 30 ? wrap(Math.atan2(e.x - a.x, a.z - e.z) - Math.atan2(a.x - b.x, b.z - a.z)) / 2 : 0;
+    const c = crew(t, a, true, Math.atan(v * turn / 9.8), 0, 0, turn); out.push({ ...a, t, heading: t.parked, pitch: c.on ? c.nose : Math.atan2(e.y - b.y, v * 4) + c.nose, scale: t.size, ty: t.ty, paint: t.paint, crew: c });
   }
   const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
   return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
@@ -487,7 +490,8 @@ function draw(dt) {
   if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
   const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, R = Math.max(26, (tall ? 118 : 92) * k) * zoom, el = .33 + lift, f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * R / zoom * Math.max(0, 1 - Math.abs(lift));
   const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; eye[1] = Math.max(eye[1], groundAt(G, eye[0], eye[2]) + 10, 10);
-  const q = sampleTrack(shown.actual, T + .7), own = crew(plane.t, p, p.speed > 1, p.speed > 30 ? q.roll - p.roll : 0, q.pitch - p.pitch, p.speed > 5 ? wrap(q.heading - p.heading) : 0);
+  const q = sampleTrack(shown.actual, T + 1.5), r = sampleTrack(shown.actual, T - .5), fly = p.speed > 30 ? .5 : 0;
+  const own = crew(plane.t, p, p.speed > 1, fly ? p.roll : 0, (q.roll - r.roll) * fly, (q.pitch - r.pitch) * fly, p.speed > 5 ? wrap(q.heading - r.heading) / 2 : 0);
   scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 5 * k * zoom, p.z + f[1] * ahead], traffic,
     boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
     lights: LOOKS[look].lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });

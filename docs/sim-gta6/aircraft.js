@@ -65,15 +65,25 @@ export function maker(k = 1) {
   const ring = ([z, r, y = 0, sq = 1], ox, oy, seg) => Array.from({ length: seg + 1 }, (_, i) => { const a = i / seg * Math.PI * 2; return [ox + Math.cos(a) * r, oy + y + Math.sin(a) * r * sq, z]; });
   const tube = (prof, mat, ox = 0, oy = 0, seg = 32, ref = prof, rx = ox, ry = oy) => grid(prof.map((p) => ring(p, ox, oy, seg)), mat, true, ref.map((p) => ring(p, rx, ry, seg)));
   const foil = [[1, 0], [.75, .035], [.45, .058], [.2, .056], [.06, .034], [0, 0], [.06, -.022], [.2, -.032], [.45, -.03], [.75, -.014], [1, 0]];
-  const cut = (secs, ax, mir) => secs.map(([x, y, z, c, t = 1]) => foil.map(([u, h]) => ax === 'y' ? [mir * x, y + h * c * t, z + u * c] : [x + h * c * t, y, z + u * c]));
-  // moves(section) gives [part, turn] where the last quarter of the chord is a control surface
-  const wing = (secs, mat, ax, mir, ref = secs, moves) => {
-    const line = secs.map(([x, y, z, c]) => ax === 'y' ? [mir * x, y, z + .75 * c] : [x, y, z + .75 * c]);
-    grid(cut(secs, ax, mir), mat, mir < 0, cut(ref, ax, mir), moves && ((r, c) => {
-      const o = (c === 0 || c === 10) && moves(r); if (!o) return null;
-      const a = line[Math.max(0, r - 1)], b = line[Math.min(line.length - 1, r + 1)], d = norm([0, 1, 2].map((i) => b[i] - a[i])), s = o[1] * (ax === 'y' ? mir : 1);
-      return [...line[r], o[0], ...d.map((v) => v * s)];
-    }));
+  const cut = (secs, ax, mir, shape = foil) => secs.map(([x, y, z, c, t = 1]) => shape.map(([u, h]) => ax === 'y' ? [mir * x, y + h * c * t, z + u * c] : [x + h * c * t, y, z + u * c]));
+  // the part of the wing's outline between two places along its chord
+  const slice = (lo, hi) => foil.map(([u, h], c) => {
+    const v = Math.max(lo, Math.min(hi, u)); if (v === u) return [u, h];
+    let i = c; const step = (c < foil.length / 2) === (v < u) ? 1 : -1; while (foil[i + step] && (foil[i + step][0] - v) * (u - v) > 0) i += step;
+    const a = foil[i], b = foil[i + step] || a, w = a[0] === b[0] ? 0 : (v - a[0]) / (b[0] - a[0]); return [v, a[1] + (b[1] - a[1]) * w];
+  });
+  // moves(section) gives [part, turn, hinge]: from the hinge back, those sections carry a control surface of its own
+  const wing = (secs, mat, ax, mir, ref = secs, moves = () => null) => {
+    const put = (a, b, shape, m, act) => grid(cut(secs.slice(a, b + 1), ax, mir, shape), m, mir < 0, cut(ref.slice(a, b + 1), ax, mir, shape), act);
+    for (let a = 0; a < secs.length - 1;) {
+      const o = moves(a), on = (r) => !!(moves(r) && moves(r + 1)), now = on(a); let b = a + 1; while (b < secs.length - 1 && on(b) === now) b++;
+      if (!now) put(a, b, foil, mat); else {
+        const [part, turn, u] = o, line = secs.map(([x, y, z, c]) => ax === 'y' ? [mir * x, y, z + u * c] : [x, y, z + u * c]);
+        const d = norm([0, 1, 2].map((i) => line[b][i] - line[a][i])), s = turn * (ax === 'y' ? mir : 1);      // one straight hinge
+        put(a, b, slice(0, u), mat); put(a, b, slice(u, u + .03).map(([v, h]) => [v, h * .9]), 2); put(a, b, slice(u + .03, 1), mat, () => [...line[a], part, ...d.map((v) => v * s)]);
+      }
+      a = b;
+    }
   };
   // a round bar between two points, and a tyre with its hub
   const post = (p, q, r, mat, act) => { const d = norm([0, 1, 2].map((i) => q[i] - p[i])), u = norm(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u); grid([p, q].map((e) => Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return e.map((x, j) => x + (u[j] * Math.cos(a) + v[j] * Math.sin(a)) * r); })), mat, false, undefined, act); };
@@ -130,7 +140,7 @@ export function build(ty) {
     const secs = ref.map(([a, y, z, c], i) => { const w = x0 + (a - 1.2) * half, v = (a - 1.2) / 16.95;
       if (jet) return [w, yr + (y + 1) * f0 * (high ? -.4 : 1), front + (z + 6.6) * f0 * (kind === 'B' ? .8 : 1), c * f0 * slim];
       const q = chord * (v < .5 ? 1 : mix(1, kind === 'H' ? .68 : .55, (v - .5) * 2)) * (i === 7 ? .7 : 1); return [w, yr + rise * (w - x0), front + (chord - q) * .4, q, 1.35]; });
-    for (const q of [1, -1]) wing(secs, 1, 'y', q, ref, (r) => (r === 3 || r === 4) && [4, -.38 * q]);
+    for (const q of [1, -1]) wing(secs, 1, 'y', q, ref, (r) => (r === 3 || r === 4) && [4, -.5 * q, .7]);
     if (high) wing([[0, yr, secs[0][2], secs[0][3], secs[0][4] || 1], secs[0]].map((e, i) => i ? e : [-.01, ...e.slice(1)]), 1, 'y', 1, [ref[0], ref[0]]);
     if (kind === 'H' && S < 15) for (const q of [1, -1]) wing([[R * .8, -R * .62, front + chord * .3, .16, 2], [S * .27, yr, front + chord * .32, .16, 2]], 6, 'y', q);      // the struts
     let low = -R;
@@ -151,9 +161,9 @@ export function build(ty) {
     /* tail: a fin that carries the airline's drawing, and tailplanes at its foot or on top of it */
     const tee = x.tee || kind === 'R' || kind === 'B' || kind === 'G', h = jet ? f0 * (kind === 'R' ? 1.12 : kind === 'B' ? 1.08 : kind === 'M' && S < 30 ? 1.1 : S > 55 ? .94 : 1) : kind === 'U' ? f0 * 1.05 : kind === 'G' ? .17 : { H: .235, L: .22, T: .27 }[kind] * (S > 14 ? S / 13.5 : 1) * (tee ? 1.1 : 1);
     const foot = jet || kind === 'U' ? R * .5 : R * .22, back = end + (jet || kind === 'U' ? 0 : .12), tall = tee ? .8 : 1, fin = FIN.map(([, y, z, c], i) => [0, foot + (y - 1) * h * tall, back - (19.2 - z) * h - (tee ? [0, .2, .9, 1.7, 1.9][i] * h : 0), (tee ? [6.6, 5.7, 4.7, 3.9, 3.5][i] : c) * h]);
-    wing(fin, 3, 'x', 1, FIN, (r) => r < 4 && [6, .42]);
+    wing(fin, 3, 'x', 1, FIN, (r) => r < 4 && [6, .6, .66]);
     const tip = fin[4], tp = TAIL.map(([a, y, z, c]) => tee ? [(a - .5) * h * .86, tip[1] - .05 * h + (y - 1) * h * .1, tip[2] - .5 * h + (z - 13.2) * h * .72, c * h * .86] : [(jet ? R * .25 : 0) + (a - .5) * h, foot + (y - 1) * h, back - (19.2 - z) * h, c * h]);
-    for (const q of [1, -1]) wing(tp, 1, 'y', q, TAIL, (r) => r < 3 && [5, -.36]);
+    for (const q of [1, -1]) wing(tp, 1, 'y', q, TAIL, (r) => r < 3 && [5, -.56, .64]);
     /* engines */
     const pod = (ex, ey, front, r, side, q = side || 1) => { const g = r / 1.28, put = (p, mat) => tube(p.map(([z, a]) => [front + (z + 7.45) * g, a * g]), mat, ex, ey, 32, p, q * 5.6, -2.15); put(POD.ring, 4); put(POD.cowl, 1); put(POD.pipe, 2); put(POD.fan, 2); };
     const er = x.er || (kind === 'B' ? R * .5 : kind === 'R' ? R * .52 : kind === 'M' ? S > 30 ? 1.45 : R * .42 : kind === 'Q' ? 1.35 : S > 40 ? 1.45 : S > 34 ? 1.2 : 1), long = 5.25 * er / 1.28;
