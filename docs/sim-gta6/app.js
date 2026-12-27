@@ -5,7 +5,9 @@
    Flights: ../assets/replay (scripts/build_replay.py). Ground: ../assets/scenery (scripts/build_scenery.py). */
 import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
 import { atlas, livery, COLUMNS, ROWS } from './liveries.js';
-import { sizeOf } from './aircraft.js';
+import { sizeOf, model } from './aircraft.js';
+import { slopes, level, lights } from './runways.js';
+import { plan, height, state, grounded } from './procedures.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
@@ -49,10 +51,14 @@ function sample(g, x, z) {
 const inBox = (g, x, z) => x > g.box[0] && z > g.box[1] && x < g.box[0] + g.box[2] && z < g.box[1] + g.box[2];
 const groundAt = (g, x, z) => inBox(g.mid, x, z) ? sample(g.mid, x, z) : inBox(g.far, x, z) ? sample(g.far, x, z) : -60;
 
+const NEWER = { sea: { 2: [356 * FT, 415 * FT] } };          // built after the height survey: the published height of its two ends
 async function loadGround(region) {
   const at = `scenery/${region}/`, info = await get(at + 'scene.json', 'json');
   const [mid, far, near, midPhoto, farPhoto, bin] = await Promise.all([heights(at + 'height.webp', info.mid), heights(at + 'far-height.webp', info.far),
     image(at + 'near.webp', 2048), image(at + 'mid.webp', 2048), image(at + 'far.webp', 1024), get(at + 'objects.bin', 'arrayBuffer')]);
+  // the runways first: everything else stands on the ground they are laid in
+  const runways = [...new Map(info.runways.map(([x0, y0, x1, y1]) => [[Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join(), [x0, -y0, x1, -y1]])).values()];
+  const strips = slopes(runways, (x, z) => sample(mid, x, z), NEWER[region]); level(mid, strips);
   const [e, n, side] = info.near;
   const g = { mid, far, near: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], photos: [near, midPhoto, farPhoto] };
   const closeUp = info.close || [], streets = closeUp.map(({ square: [e, n, side] }) => ({ box: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], sum: new Float32Array(1024 * 1024) }));
@@ -71,18 +77,7 @@ async function loadGround(region) {
   };
   for (let i = 0, o = info.buildings * 6; i < info.lights; i++, o += 3) { const x = raw[o] * 2, z = -raw[o + 1] * 2; lamp(x, Math.max(0, groundAt(g, x, z)) + (raw[o + 2] > 5 ? 1 : 9), z, raw[o + 2]); }
   g.shapes = closeUp.length ? solids(new Int16Array(await get(at + 'shapes.bin', 'arrayBuffer')), closeUp, lamps) : [];
-  // runway lights: white edges, green where an aircraft arrives, red at the far end
-  const done = new Set();
-  for (const [x0, y0, x1, y1] of info.runways) {
-    const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L;
-    const put = (s, o, kind) => { const x = x0 + ux * s - uy * o, z = -(y0 + uy * s + ux * o); lamps.push(x, Math.max(0, groundAt(g, x, z)) + 1.5, z, kind); };
-    for (let o = -20; o <= 20; o += 8) put(-8, o, 11);
-    const key = [Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join();
-    if (done.has(key)) continue;
-    done.add(key);
-    for (let s = 0; s <= L; s += 60) { put(s, -26, 10); put(s, 26, 10); }
-  }
-  g.runways = [...new Map(info.runways.map(([x0, y0, x1, y1]) => [[Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join(), [x0, -y0, x1, -y1]])).values()];
+  g.runways = runways; for (const v of lights(strips)) lamps.push(v);
   bridges(g, info.bridges, lamp, region);
   for (const w of info.wheels || []) wheel(g, w, lamps);
   g.lamps = new Float32Array(lamps);
@@ -255,18 +250,32 @@ function check(t, forecasts) {
 }
 const GROUPS = ['Arriving', 'Departing', 'Passing through', 'Small and private'];
 function prepare(t, step) {                                 // every sample on the 20 s grid, gaps bridged, altitude steps smoothed
-  const k0 = t.t[0], n = t.t[t.t.length - 1] - k0 + 1, x = new Float32Array(n), z = new Float32Array(n), raw = new Float32Array(n), quiet = new Uint8Array(n);
+  const k0 = t.t[0], n = t.t[t.t.length - 1] - k0 + 1, x = new Float32Array(n), z = new Float32Array(n), raw = new Float32Array(n), quiet = new Uint8Array(n), down = new Uint8Array(n);
   for (let j = 0; j < t.t.length; j++) {
-    const k = t.t[j] - k0, now = [t.x[j] * 10, -t.y[j] * 10, t.a[j] * 100 * FT]; [x[k], z[k], raw[k]] = now;
-    if (j) { const b = t.t[j - 1] - k0; if ((k - b) * step > 90) quiet.fill(1, b, k); for (let q = b + 1; q < k; q++) for (const a of [x, z, raw]) a[q] = a[b] + (a[k] - a[b]) * (q - b) / (k - b); }
+    const k = t.t[j] - k0, now = [t.x[j] * 10, -t.y[j] * 10, t.a[j] * 100 * FT]; [x[k], z[k], raw[k]] = now; down[k] = t.g[j] ? 1 : 0;
+    if (j) { const b = t.t[j - 1] - k0; down.fill(down[b], b + 1, k); if ((k - b) * step > 90) quiet.fill(1, b, k); for (let q = b + 1; q < k; q++) for (const a of [x, z, raw]) a[q] = a[b] + (a[k] - a[b]) * (q - b) / (k - b); }
   }
   const y = raw.map((v, i) => i && i < n - 1 ? (raw[i - 1] + 2 * v + raw[i + 1]) / 4 : v);
-  Object.assign(t, { quiet, sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: sizeOf(t.ty), paint: liveries.paint[livery(t.f, t.id, t.ty)] });
+  for (let i = 1, a = -1; i < n; i++) { if (!down[i] && down[i - 1]) a = i; if (down[i] && !down[i - 1] && a > 0 && i - a < 3) down.fill(1, a, i); }      // too short to be a flight
+  Object.assign(t, { quiet, down, ry: raw, sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: sizeOf(t.ty), paint: liveries.paint[livery(t.f, t.id, t.ty)] });
 }
 const spline = (a, i, u) => { const n = a.length - 1, p1 = a[i], p2 = a[Math.min(n, i + 1)], p0 = i ? a[i - 1] : 2 * p1 - p2, p3 = i + 2 <= n ? a[i + 2] : 2 * p2 - p1; return p1 + u / 2 * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); };
 function where(t, s) {                                      // scene position at s seconds into the hour, never below the ground
   const u = clamp((s - t.begin) / t.step, 0, t.n - 1), i = Math.min(t.n - 1, Math.floor(u)), w = u - i, x = spline(t.sx, i, w), z = spline(t.sz, i, w);
-  return { t: s, x, y: Math.max(spline(t.sy, i, w), groundAt(G, x, z) + 5 * t.size, 5 * t.size), z };
+  const p = steps(t), stand = Math.max(0, groundAt(G, x, z)) + p.stance;
+  return { t: s, x, y: grounded(t, p, s) ? stand : Math.max(height(t, p, s, spline(t.sy, i, w), (q) => { const v = clamp((q - t.begin) / t.step, 0, t.n - 1), j = Math.min(t.n - 1, Math.floor(v)); return spline(t.sy, j, v - j); }), stand), z };
+}
+// What the crew does during this flight, worked out when it is first seen: see procedures.js. stance is how high the
+// aircraft's middle stands above the ground on its wheels.
+function steps(t) {
+  if (t.steps?.ground === G) return t.steps;
+  const m = model(t.ty), stance = -m.low * t.size;
+  return t.steps = Object.assign(plan(t, (i) => Math.max(0, groundAt(G, t.sx[i], t.sz[i])) + stance, m.fixed), { ground: G, stance });
+}
+// The moving parts and lights of an aircraft at p, turning by the change of bank and pitch over the next moments.
+function crew(t, p, quick, bank = 0, climb = 0, turn = 0) {
+  const k = steps(t), a = state(t, k, T, p.y - Math.max(0, groundAt(G, p.x, p.z)) - k.stance, quick);
+  return { ...a, move: [a.gear, a.doors, a.flaps, a.spoilers, clamp(bank * 6, -1, 1), clamp(climb * 8 + (a.on ? 0 : a.nose * 3), -1, 1), clamp(turn * 5, -1, 1)] };
 }
 function others() {
   const out = [];
@@ -274,9 +283,9 @@ function others() {
     if (t === plane.t || T < t.begin || T > t.end) continue;
     const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > 45000) continue;
     const e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
-    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, ty: t.ty, paint: t.paint }); continue; }
+    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, ty: t.ty, paint: t.paint, crew: crew(t, a, v > 1) }); continue; }
     t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
-    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, ty: t.ty, paint: t.paint });
+    const c = crew(t, a, true); out.push({ ...a, t, heading: t.parked, pitch: c.on ? c.nose : Math.atan2(e.y - b.y, v * 4) + c.nose, scale: t.size, ty: t.ty, paint: t.paint, crew: c });
   }
   const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
   return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
@@ -346,7 +355,10 @@ async function airport(region, wanted) {
   } catch (e) { if (mine === loading) say('The airport did not load. Check the connection, then reload the page.'); console.error(e); }
 }
 function choose(n, p, at) {
-  hour = D.hours[n]; plane = p; T = clamp(at ?? p.from, p.from, p.end); shown = null; camH = null; picked = null; span = 0;
+  hour = D.hours[n]; plane = p;
+  const up = steps(p.t).lifts.find((l) => l.t < p.from && l.t > p.from - 300);      // a departure starts on the runway, before its first forecast
+  if (up) p.from = Math.max(p.t.begin, up.t - 25);
+  T = clamp(at ?? p.from, p.from, p.end); shown = null; camH = null; picked = null; span = 0;
   lastAt = where(p.t, T);
   $('flight').value = `${n}:${p.i}`; $('scrub').min = p.from; $('scrub').max = p.end; $('name').textContent = `${p.name}, ${PLACES[D.region]}`;
   light();
@@ -475,7 +487,8 @@ function draw(dt) {
   if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
   const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, R = Math.max(26, (tall ? 118 : 92) * k) * zoom, el = .33 + lift, f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * R / zoom * Math.max(0, 1 - Math.abs(lift));
   const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; eye[1] = Math.max(eye[1], groundAt(G, eye[0], eye[2]) + 10, 10);
-  scene.render({ time: T, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 5 * k * zoom, p.z + f[1] * ahead], traffic,
+  const q = sampleTrack(shown.actual, T + .7), own = crew(plane.t, p, p.speed > 1, p.speed > 30 ? q.roll - p.roll : 0, q.pitch - p.pitch, p.speed > 5 ? wrap(q.heading - p.heading) : 0);
+  scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 5 * k * zoom, p.z + f[1] * ahead], traffic,
     boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
     lights: LOOKS[look].lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
   labels(); map(p, dt);

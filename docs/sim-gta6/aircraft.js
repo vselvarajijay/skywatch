@@ -1,7 +1,9 @@
 /* The aircraft of the 3D page, built from each type's real wingspan, length, cabin width and engines (metres).
    sizeOf(type) is its span over 36 m; build(type) makes its mesh, in units where every span is 36.
    A vertex is position, normal, material, and its place on a reference airliner: the paint is drawn in those terms, so
-   an airline's tail, name and windows fit every shape. x is right, y up, z aft. */
+   an airline's tail, name and windows fit every shape. Then what it turns with: a hinge point, the moving part (-1 none)
+   and the hinge's axis, as long as the full turn in radians. x is right, y up, z aft. */
+export const PARTS = ['gear', 'doors', 'flaps', 'spoilers', 'ailerons', 'elevator', 'rudder'];
 
 // kind: J jets under the wing, Q four of them, R jets at the back, B business jet, M three jets, H high-wing single,
 // L low-wing single, T twin propeller, U high-wing twin propeller, G glider, C helicopter
@@ -24,7 +26,8 @@ C R22 7.7 6.5 1.1|C R44 10.1 9 1.3|C R66 10.1 9 1.5|C B06 10.2 9.5 1.3|C B407 10
 const TYPES = Object.fromEntries(SIZES.split(/[|\n]/).map((s) => { const [kind, ty, ...n] = s.split(' '), [S, L, W] = n.map(Number); return [ty, { kind, S, L, W }]; }));
 // Types without an entry of their own take the closest shape.
 const LIKE = [[/^(P8|E737|E3|E6)$/, 'B738'], [/^(C30J|L382)$/, 'C130'], [/^(BE30|P180)$/, 'B350'], [/^(BE99|BE10|AC90|MU2)$/, 'BE9L'], [/^(J328|C240|D328|SB20)$/, 'DH8A'], [/^DC3$/, 'C421'], [/^DH3T$/, 'DHC3'], [/^GL(ST|AS)$/, 'C172'],
-  [/^(PA2[458]|BE7[17]|BE2\d|T28|F260)$/, 'P28A'], [/^(C650|G150|C501|C55B)$/, 'C56X'], [/^(H64|UH1Y?|A169|NH90)$/, 'H60'], [/^B505$/, 'B06'],
+  [/^(C82R|T210|C210|P210|C177)$/, 'C72R'], [/^(P32R|PA24)$/, 'P28R'],
+  [/^(PA2[58]|BE7[17]|BE2\d|T28|F260)$/, 'P28A'], [/^(C650|G150|C501|C55B)$/, 'C56X'], [/^(H64|UH1Y?|A169|NH90)$/, 'H60'], [/^B505$/, 'B06'],
   [/^(A3|B7|BCS)/, 'B738'], [/^E[12]\d/, 'E75L'], [/^CRJ/, 'CRJ9'], [/^MD[89]/, 'MD88'], [/^A12|^(C5M|C5|A400|A225)$/, 'C17'], [/^(GLID|AS[GHKW2]|DG|LS\d|DISC|VENT|NIMB|JS\d|ARCU|PIPI|DUOD)/, 'GLID'],
   [/^(GL|G[56A])/, 'GLF5'], [/^(CL|FA|F2|H25|C68|C7|E5[45])/, 'CL35'], [/^(C5|C25|LJ|EA5|SF50|PRM|BE4)/, 'C25B'], [/^(H\d|EC|AS\d|R\d\d$|B0|B4\d\d|B[12]\d\d$|UH|A1[0-9]\d|S76|S92|EH|MI)/, 'EC35'],
   [/^(C3|C4|BE[5-9]|PA[234][0134]|P68|AC[569]|DA[46]2|B[E]?1|MU2|SW)/, 'BE58'], [/^(DH8|AT[4-7]|C130|C30J|SF34|C212|C408|DHC6)/, 'DH8A'], [/^(C1|C2|T2|P21|C8|C7[27]|PA1|PA2[02]|J[2-5]|HUSK|M[4-7]$|CC1|BL|GLST|CH7|CH6|CH8|DHC|KIT|S[67]|RANS|TAYL|AERO|L[458]$|ULAC)/, 'C172']];
@@ -36,7 +39,7 @@ export const shapeOf = (ty) => { const s = spec(ty); return [s.kind, s.S, s.L, s
 // What sets a type apart: engine radius, engine places as parts of the half span, no winglets, a tail on top of the fin
 const EXTRA = { B772: { er: 1.75, flat: 1 }, B77L: { er: 1.85, flat: 1 }, B773: { er: 1.75, flat: 1 }, B779: { er: 1.95, flat: 1 }, B77W: { er: 1.85, flat: 1 }, B788: { er: 1.7, flat: 1 }, B789: { er: 1.7, flat: 1 }, B78X: { er: 1.7, flat: 1 }, B764: { flat: 1 }, B762: { flat: 1 }, A306: { flat: 1 },
   A359: { er: 1.75 }, A35K: { er: 1.8 }, C17: { high: 1, tee: 1, er: 1.3 }, K35R: { flat: 1 }, A388: { er: 1.65, flat: 1 }, B712: { flat: 1 }, MD82: { flat: 1 }, MD83: { flat: 1 }, MD88: { flat: 1 }, E135: { flat: 1 }, E145: { flat: 1 },
-  BE20: { tee: 1 }, B350: { tee: 1 }, B190: { tee: 1 }, SW4: {}, DH8A: { tee: 1 }, DH8C: { tee: 1 }, DH8D: { tee: 1 }, AT43: { tee: 1 }, AT72: { tee: 1 }, AT76: { tee: 1 }, PC12: { tee: 1 }, C130: { four: 1 }, C208: { blades: 3 }, B748: { er: 1.45 }, H60: { wheels: 1, blades: 4 }, H47: { blades: 3 }, EC35: { blades: 4 }, EC45: { blades: 4 }, R22: { blades: 2 }, R44: { blades: 2 }, R66: { blades: 2 }, B06: { blades: 2 } };
+  BE20: { tee: 1 }, B350: { tee: 1 }, B190: { tee: 1 }, SW4: {}, C72R: { up: 1 }, P28R: { up: 1 }, BE33: { up: 1 }, BE35: { up: 1 }, BE36: { up: 1 }, M20P: { up: 1 }, M20T: { up: 1 }, PA46: { up: 1 }, P46T: { up: 1 }, TBM7: { tee: 0, up: 1 }, TBM8: { up: 1 }, TBM9: { up: 1 }, EPIC: { up: 1 }, DHC2: { floats: 1 }, DHC3: { floats: 1 }, DHC6: { stay: 1 }, C408: { stay: 1 }, P212: { stay: 1 }, DH8A: { tee: 1 }, DH8C: { tee: 1 }, DH8D: { tee: 1 }, AT43: { tee: 1 }, AT72: { tee: 1 }, AT76: { tee: 1 }, PC12: { tee: 1, up: 1 }, C130: { four: 1 }, C208: { blades: 3 }, B748: { er: 1.45 }, H60: { wheels: 1, blades: 4 }, H47: { blades: 3 }, EC35: { blades: 4 }, EC45: { blades: 4 }, R22: { blades: 2 }, R44: { blades: 2 }, R66: { blades: 2 }, B06: { blades: 2 } };
 
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -46,7 +49,8 @@ const mix = (a, b, f) => a + (b - a) * f, clamp = (x, a, b) => Math.max(a, Math.
 // 8 a propeller turning about its hub, 9 a rotor turning about its mast (the hub is in the last three numbers)
 export function maker(k = 1) {
   const m = { v: [], i: [] };
-  const grid = (rows, mat, flip, ref = rows) => {
+  const still = [0, 0, 0, -1, 0, 0, 0];
+  const grid = (rows, mat, flip, ref = rows, act) => {
     const n = rows[0].length, b = m.v.length, nr = rows.map((r) => r.map(() => [0, 0, 0]));
     for (let a = 0; a < rows.length - 1; a++) for (let c = 0; c < n - 1; c++) {
       const p = rows[a][c], q = rows[a + 1][c], r = rows[a][c + 1], s = rows[a + 1][c + 1];
@@ -55,15 +59,26 @@ export function maker(k = 1) {
       const o = b + a * n + c; m.i.push(o, o + n, o + 1, o + 1, o + n, o + n + 1);
     }
     for (const r of nr) if (Math.hypot(...rows[1][0].map((x, j) => x - rows[1][n - 1][j])) < 1e-4) { const s = r[0].map((x, j) => x + r[n - 1][j]); r[0] = s; r[n - 1] = s; }
-    rows.forEach((r, a) => r.forEach((p, c) => m.v.push([...p.map((x) => x * k), ...norm(nr[a][c]), mat, ...ref[a][c].map((x) => x * (mat > 7 ? k : 1))])));
+    rows.forEach((r, a) => r.forEach((p, c) => m.v.push([...p.map((x) => x * k), ...norm(nr[a][c]), mat, ...ref[a][c].map((x) => x * (mat > 7 ? k : 1)), ...((typeof act === 'function' ? act(a, c) : act) || still).map((x, i) => i < 3 ? x * k : x)])));
   };
   // rings [z, radius, height of the middle, squash] along z; ref gives the same rings on the reference airliner
   const ring = ([z, r, y = 0, sq = 1], ox, oy, seg) => Array.from({ length: seg + 1 }, (_, i) => { const a = i / seg * Math.PI * 2; return [ox + Math.cos(a) * r, oy + y + Math.sin(a) * r * sq, z]; });
   const tube = (prof, mat, ox = 0, oy = 0, seg = 32, ref = prof, rx = ox, ry = oy) => grid(prof.map((p) => ring(p, ox, oy, seg)), mat, true, ref.map((p) => ring(p, rx, ry, seg)));
   const foil = [[1, 0], [.75, .035], [.45, .058], [.2, .056], [.06, .034], [0, 0], [.06, -.022], [.2, -.032], [.45, -.03], [.75, -.014], [1, 0]];
   const cut = (secs, ax, mir) => secs.map(([x, y, z, c, t = 1]) => foil.map(([u, h]) => ax === 'y' ? [mir * x, y + h * c * t, z + u * c] : [x + h * c * t, y, z + u * c]));
-  const wing = (secs, mat, ax, mir, ref = secs) => grid(cut(secs, ax, mir), mat, mir < 0, cut(ref, ax, mir));
-  return { m, grid, tube, wing };
+  // moves(section) gives [part, turn] where the last quarter of the chord is a control surface
+  const wing = (secs, mat, ax, mir, ref = secs, moves) => {
+    const line = secs.map(([x, y, z, c]) => ax === 'y' ? [mir * x, y, z + .75 * c] : [x, y, z + .75 * c]);
+    grid(cut(secs, ax, mir), mat, mir < 0, cut(ref, ax, mir), moves && ((r, c) => {
+      const o = (c === 0 || c === 10) && moves(r); if (!o) return null;
+      const a = line[Math.max(0, r - 1)], b = line[Math.min(line.length - 1, r + 1)], d = norm([0, 1, 2].map((i) => b[i] - a[i])), s = o[1] * (ax === 'y' ? mir : 1);
+      return [...line[r], o[0], ...d.map((v) => v * s)];
+    }));
+  };
+  // a round bar between two points, and a tyre with its hub
+  const post = (p, q, r, mat, act) => { const d = norm([0, 1, 2].map((i) => q[i] - p[i])), u = norm(cross(d, Math.abs(d[1]) > .9 ? [1, 0, 0] : [0, 1, 0])), v = cross(d, u); grid([p, q].map((e) => Array.from({ length: 9 }, (_, i) => { const a = i / 8 * Math.PI * 2; return e.map((x, j) => x + (u[j] * Math.cos(a) + v[j] * Math.sin(a)) * r); })), mat, false, undefined, act); };
+  const wheel = ([x, y, z], r, w, act) => { const rim = (list, mat) => grid(list.map(([o, q]) => Array.from({ length: 17 }, (_, i) => { const a = i / 16 * Math.PI * 2; return [x + o * w, y + Math.cos(a) * r * q, z + Math.sin(a) * r * q]; })), mat, false, undefined, act); rim([[-.5, .5], [-.5, .88], [-.3, 1], [.3, 1], [.5, .88], [.5, .5]], 2); rim([[-.46, .02], [-.46, .52]], 4); rim([[.46, .52], [.46, .02]], 4); };
+  return { m, grid, tube, wing, post, wheel };
 }
 
 // The reference airliner, a 38 m twin of 36 m span.
@@ -75,7 +90,7 @@ const TAIL = [[.5, 1, 13.2, 4], [1.2, 1.05, 13.7, 3.6], [6.6, 1.5, 16.9, 1.5], [
 const POD = { ring: [[-7.3, .98], [-7.45, 1.08], [-7.3, 1.2]], cowl: [[-7.3, 1.2], [-6.2, 1.28], [-4.6, 1.2], [-3.2, .95]], pipe: [[-3.2, .95], [-3.3, .6], [-2.2, .3]], fan: [[-7.3, .98], [-6.6, .95], [-6.5, .05]] };
 
 export function build(ty) {
-  const s = spec(ty), { kind, S, L, W } = s, x = EXTRA[s.ty] || {}, R = W / 2, k = 36 / S, { m, grid, tube, wing } = maker(k), out = {};
+  const s = spec(ty), { kind, S, L, W } = s, x = EXTRA[s.ty] || {}, R = W / 2, k = 36 / S, { m, grid, tube, wing, post, wheel } = maker(k), out = { land: [], fixed: true };
   const jet = 'JQRMB'.includes(kind), f0 = S / 36;
   const spin = (hub, r, n, mat, w) => {                     // thin blades about a hub: a propeller, or a rotor when mat is 9
     for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, c = Math.cos(a), q = Math.sin(a), p = (u, v) => mat === 9 ? [hub[0] + c * u - q * v, hub[1], hub[2] + q * u + c * v] : [hub[0] + c * u - q * v, hub[1] + q * u + c * v, hub[2]];
@@ -92,8 +107,8 @@ export function build(ty) {
     if (s.ty === 'H47') spin([0, mast[1] + .9, T - L * .08], S / 2, 3, 9, S * .013);
     else { wing([[0, .5 * R, T - L * .12, L * .09], [0, R * 1.9, T - L * .02, L * .06]], 3, 'x', 1, [FIN[0], FIN[3]]); const hub = [R * .22, R * 1.35, T - L * .02]; for (let i = 0; i < 2; i++) { const a = i * Math.PI, r = S * .085; grid([[[hub[0], hub[1] - Math.cos(a) * .02, hub[2] - .06], [hub[0], hub[1], hub[2] + .06]], [[hub[0], hub[1] + Math.cos(a) * r, hub[2] - .06], [hub[0], hub[1] + Math.cos(a) * r, hub[2] + .06]]], 2); } }
     for (const q of [1, -1]) { wing([[0, .6 * R, T - L * .22, L * .05], [L * .11, .6 * R, T - L * .21, L * .035]], 6, 'y', q);
-      if (!x.wheels) { tube([[N + L * .06, .04, .1], [N + L * .1, .05], [N + L * .46, .05], [N + L * .47, .02]], 2, q * R * .95, -R * 1.75, 8); for (const z of [.16, .36]) grid([[[q * R * .5, -R * .9, N + L * z - .05], [q * R * .5, -R * .9, N + L * z + .05]], [[q * R * .95, -R * 1.75, N + L * z - .05], [q * R * .95, -R * 1.75, N + L * z + .05]]], 2); } }
-    Object.assign(out, { tip: [R, 0, 0], top: [0, R * 1.9, T], lamp: null });
+      if (x.wheels) { wheel([q * R * 1.05, -R * 1.45, N + L * .2], .33, .25); post([q * R * .7, -R * .6, N + L * .24], [q * R, -R * 1.45, N + L * .2], .07, 2); } else { tube([[N + L * .06, .04, .1], [N + L * .1, .05], [N + L * .46, .05], [N + L * .47, .02]], 2, q * R * .95, -R * 1.75, 8); for (const z of [.16, .36]) grid([[[q * R * .5, -R * .9, N + L * z - .05], [q * R * .5, -R * .9, N + L * z + .05]], [[q * R * .95, -R * 1.75, N + L * z - .05], [q * R * .95, -R * 1.75, N + L * z + .05]]], 2); } }
+    Object.assign(out, { tip: [R, 0, 0], top: [0, R * 1.9, T], lamp: null, land: [[0, -R * .85, N + L * .08]], low: -R * 1.78 });
   } else {
     /* fuselage */
     const nose = -L / 2, end = L / 2, fit = Math.min(1, L * .86 / (9.5 * R)), u = R / 2.02 * fit;
@@ -110,25 +125,40 @@ export function build(ty) {
     /* wings */
     const high = kind === 'H' || kind === 'U' || x.high, yr = high ? R * (kind === 'H' ? 1.28 : .86) : -R * .5, ref = x.flat || !jet ? PLAIN : WING, x0 = high ? 0 : R * .55;
     const half = (S / 2 - x0) / (18.15 - 1.2), aft = { R: .1, B: .09, M: .03 }[kind] || 0, front = jet ? nose + L * (.326 + aft) : kind === 'U' ? nose + L * .36 : nose + L * ({ H: .24, L: .29, T: .3, G: .33 }[kind]);
+    const chordAt = (i) => secs[i][3];
     const slim = kind === 'B' ? .82 : kind === 'R' ? .9 : 1, chord = { H: S * .145, L: S * .15, T: S * .13, U: S * .105, G: S * .055 }[kind], rise = { H: .015, L: .09, T: .09, U: .02, G: .05 }[kind];
     const secs = ref.map(([a, y, z, c], i) => { const w = x0 + (a - 1.2) * half, v = (a - 1.2) / 16.95;
       if (jet) return [w, yr + (y + 1) * f0 * (high ? -.4 : 1), front + (z + 6.6) * f0 * (kind === 'B' ? .8 : 1), c * f0 * slim];
       const q = chord * (v < .5 ? 1 : mix(1, kind === 'H' ? .68 : .55, (v - .5) * 2)) * (i === 7 ? .7 : 1); return [w, yr + rise * (w - x0), front + (chord - q) * .4, q, 1.35]; });
-    for (const q of [1, -1]) wing(secs, 1, 'y', q, ref);
+    for (const q of [1, -1]) wing(secs, 1, 'y', q, ref, (r) => (r === 3 || r === 4) && [4, -.38 * q]);
     if (high) wing([[0, yr, secs[0][2], secs[0][3], secs[0][4] || 1], secs[0]].map((e, i) => i ? e : [-.01, ...e.slice(1)]), 1, 'y', 1, [ref[0], ref[0]]);
     if (kind === 'H' && S < 15) for (const q of [1, -1]) wing([[R * .8, -R * .62, front + chord * .3, .16, 2], [S * .27, yr, front + chord * .32, .16, 2]], 6, 'y', q);      // the struts
+    let low = -R;
     const under = (w) => { let i = 1; while (i < secs.length - 1 && secs[i][0] < w) i++; const a = secs[i - 1], b = secs[i], v = clamp((w - a[0]) / (b[0] - a[0]), 0, 1); return [0, 1, 2, 3].map((j) => mix(a[j], b[j], v)); };
+    // flaps that slide out under the back of the wing, and spoilers that lift from its top
+    const at = (w, u, h) => { const [a, y, z, c] = under(w); return [a, y + h * c * (jet ? 1 : 1.35), z + u * c]; };
+    const panel = (w0, w1, shape, part, hinge, turn) => { for (const q of [1, -1]) {
+      const side = (p) => [q * p[0], p[1], p[2]], a = side(at(w0, ...hinge)), b = side(at(w1, ...hinge)), d = norm([0, 1, 2].map((i) => (b[i] - a[i]) * q));
+      const w = [w0, w1], cw = (v) => 1.2 + (v - x0) / half, rf = (v) => { const [y, z, c] = canon(cw(v)); return shape.map(([u, h]) => [q * cw(v), y + h * c, z + u * c]); };
+      grid(w.map((v) => shape.map((e) => side(at(v, ...e)))), 1, q < 0, w.map(rf), () => [...a, part, ...d.map((v) => v * turn)]); } };
+    const canon = (w) => { let i = 1; while (i < 7 && ref[i][0] < w) i++; const a = ref[i - 1], b = ref[i], v = clamp((w - a[0]) / (b[0] - a[0]), 0, 1); return [1, 2, 3].map((j) => mix(a[j], b[j], v)); };
+    if (kind !== 'G') {
+      const blade = [[.7, -.012], [.7, .03], [.995, 0], [.7, -.012]], hinge = [.76, -.16], X = (v) => x0 + (v - 1.2) * half;
+      const spans = jet ? [[Math.max(X(1.6), R * 1.02), X(6)], [X(6.3), X(11.6)]] : [[Math.max(X(1.5), R * 1.05), X(10.5)]];
+      for (const [a, b] of spans) panel(a, b, blade, 2, hinge, jet ? .66 : .55);
+      if (jet) for (const [a, b] of [[X(3.4), X(6)], [X(6.4), X(11.4)]]) panel(a, b, [[.58, .041], [.73, .0335], [.73, .028], [.58, .036], [.58, .041]], 3, [.58, .04], -.85);
+    }
     /* tail: a fin that carries the airline's drawing, and tailplanes at its foot or on top of it */
     const tee = x.tee || kind === 'R' || kind === 'B' || kind === 'G', h = jet ? f0 * (kind === 'R' ? 1.12 : kind === 'B' ? 1.08 : kind === 'M' && S < 30 ? 1.1 : S > 55 ? .94 : 1) : kind === 'U' ? f0 * 1.05 : kind === 'G' ? .17 : { H: .235, L: .22, T: .27 }[kind] * (S > 14 ? S / 13.5 : 1) * (tee ? 1.1 : 1);
     const foot = jet || kind === 'U' ? R * .5 : R * .22, back = end + (jet || kind === 'U' ? 0 : .12), tall = tee ? .8 : 1, fin = FIN.map(([, y, z, c], i) => [0, foot + (y - 1) * h * tall, back - (19.2 - z) * h - (tee ? [0, .2, .9, 1.7, 1.9][i] * h : 0), (tee ? [6.6, 5.7, 4.7, 3.9, 3.5][i] : c) * h]);
-    wing(fin, 3, 'x', 1, FIN);
+    wing(fin, 3, 'x', 1, FIN, (r) => r < 4 && [6, .42]);
     const tip = fin[4], tp = TAIL.map(([a, y, z, c]) => tee ? [(a - .5) * h * .86, tip[1] - .05 * h + (y - 1) * h * .1, tip[2] - .5 * h + (z - 13.2) * h * .72, c * h * .86] : [(jet ? R * .25 : 0) + (a - .5) * h, foot + (y - 1) * h, back - (19.2 - z) * h, c * h]);
-    for (const q of [1, -1]) wing(tp, 1, 'y', q, TAIL);
+    for (const q of [1, -1]) wing(tp, 1, 'y', q, TAIL, (r) => r < 3 && [5, -.36]);
     /* engines */
     const pod = (ex, ey, front, r, side, q = side || 1) => { const g = r / 1.28, put = (p, mat) => tube(p.map(([z, a]) => [front + (z + 7.45) * g, a * g]), mat, ex, ey, 32, p, q * 5.6, -2.15); put(POD.ring, 4); put(POD.cowl, 1); put(POD.pipe, 2); put(POD.fan, 2); };
     const er = x.er || (kind === 'B' ? R * .5 : kind === 'R' ? R * .52 : kind === 'M' ? S > 30 ? 1.45 : R * .42 : kind === 'Q' ? 1.35 : S > 40 ? 1.45 : S > 34 ? 1.2 : 1), long = 5.25 * er / 1.28;
     if ('JQ'.includes(kind) || (kind === 'M' && S > 30)) for (const w of (kind === 'Q' ? [.36, .66] : [S > 40 ? .32 : .31]).map((v) => v * S / 2)) for (const q of [1, -1]) {
-      const [, y, z, c] = under(w), ey = y - er * 1.12, fr = z - long * .72; pod(q * w, ey, fr, er, q);
+      const [, y, z, c] = under(w), ey = y - er * 1.12, fr = z - long * .72; pod(q * w, ey, fr, er, q); low = Math.min(low, ey - er);
       grid([[[q * w, ey + er * .8, fr + long * .2], [q * w, y + .1, z + c * .12]], [[q * w, ey + er * .7, fr + long * .85], [q * w, y, z + c * .55]]], 1);
     }
     if ('RB'.includes(kind) || (kind === 'M' && S < 30)) for (const q of [1, -1]) {
@@ -140,8 +170,39 @@ export function build(ty) {
     if (kind === 'T' || kind === 'U') for (const v of x.four ? [.25, .5] : [s.ty === 'V22' ? .92 : kind === 'U' ? .3 : .3]) for (const q of [1, -1]) {
       const w = v * S / 2, [, y, z, c] = under(w), r = kind === 'U' && S > 20 ? S * .036 / 2 + .2 : R * .5, e = c * .75 + r; tube([[z - e, r * .45], [z - e + r * .4, r * .85], [z - e * .4, r, 0, 1.1], [z + c * .4, r * .85, 0, 1.1], [z + c * (kind === 'U' ? 1.1 : .85), r * .2, .1]], 1, q * w, y - r * (high ? .5 : -.1), 22, undefined, q * w, y); turn(q * w, y - r * (high ? .5 : -.1), z - e - .02, x.four ? 2.05 : kind === 'U' && S > 20 ? 2 : S > 15 ? 1.2 : .98, S > 20 ? 6 : S > 15 ? 4 : 3);
     }
+    /* landing gear, drawn down; part 0 folds it away. Floats for the seaplanes. */
+    const light = !jet && kind !== 'U', bottom = (z) => { const p = BODY.map(([a, r, y]) => [zOf(a), (y - r) * R / 2.02]); let i = 1; while (i < p.length - 1 && p[i][0] < z) i++; const v = clamp((z - p[i - 1][0]) / (p[i][0] - p[i - 1][0]), 0, 1); return mix(p[i - 1][1], p[i][1], v); };
+    const prop = kind === 'H' || kind === 'L' ? -.08 * R - clamp(S * .088, .85, 1.35) - .22 : 0;
+    const floor = kind === 'G' ? -R - .12 : light ? Math.min(-R - .5, prop) : 'JQM'.includes(kind) && S > 30 && !x.high ? Math.min(-R - Math.max(.85, S * .027), low - .5) : -R - (kind === 'U' ? s.ty.startsWith('DH8') ? 1.25 : .9 : clamp(R * .6, .45, .95));
+    out.fixed = 'HG'.includes(kind) && !x.up || (kind === 'L' && !x.up) || !!x.stay;
+    if (x.floats) { for (const q of [1, -1]) { tube([[-L * .46, .03, .2], [-L * .42, .25, .08], [-L * .25, .4], [L * .05, .4], [L * .3, .2, .12], [L * .34, .02, .2]], 6, q * R * 1.25, floor - .1, 16); for (const z of [-.2, .05]) post([q * R * .7, -R * .7, L * z], [q * R * 1.25, floor + .2, L * z], .05, 6); } }
+    else if (kind === 'G') wheel([0, floor + .17, -L * .02], .17, .12);
+    else {
+      const r = light ? S > 15 ? .3 : .21 : clamp(S * .0155, .28, .66), root = front + chordAt(0) * (jet ? kind === 'R' || kind === 'B' ? .72 : .64 : .66), fold = (h, a) => out.fixed ? undefined : [...h, 0, ...a];
+      const leg = (px, top, z, rows, turn, wide) => {        // a strut with one to three axles of two wheels
+        const act = fold([px, top, z], turn), foot = [px, floor + r, z]; post([px, top + .05, z], foot, r * .24, 4, act); post([px, top, z - r * 1.6], [px, mix(top, foot[1], .55), z], r * .11, 4, act);
+        for (let i = 0; i < rows; i++) { const o = (i - (rows - 1) / 2) * r * 2.25; for (const q of wide ? [-1, 1] : [0]) wheel([px + q * wide, floor + r, z + o], r, r * .68, act); if (wide) post([px - wide, floor + r, z + o], [px + wide, floor + r, z + o], r * .14, 4, act); }
+        if (rows > 1) post([px, floor + r, z - (rows - 1) * r * 1.12], [px, floor + r, z + (rows - 1) * r * 1.12], r * .2, 4, act);
+      };
+      const rows = !jet ? 1 : /^(B77|A35K)/.test(s.ty) ? 3 : S > 40 || s.ty.startsWith('B75') ? 2 : 1, wide = light ? 0 : r * .78;
+      for (const q of [1, -1]) {
+        if (kind === 'U' && s.ty.startsWith('DH8')) { const w = .3 * S / 2, [, y, z, c] = under(w); leg(q * w, y - .6, z + c * .45, 1, [-1.5, 0, 0], wide); }
+        else if (kind === 'U' || x.high) leg(q * R * .92, -R * .55, S > 45 ? 1.5 : root, S > 35 ? 2 : 1, [0, 0, -q * 1.35], out.fixed && S < 25 ? 0 : wide);
+        else if (kind === 'T') leg(q * .3 * S / 2, under(.3 * S / 2)[1] - .05, root, 1, [1.45, 0, 0], 0);
+        else if (light) leg(q * S * (kind === 'H' ? .11 : .13), kind === 'H' ? -R * .85 : under(S * .13)[1], root, 1, [0, 0, -q * 1.45], 0);
+        else { leg(q * S * .08, yr + (jet ? .04 : 0) * S / 36, root, rows, [0, 0, -q * 1.5], wide); if (/^(B74|A38)/.test(s.ty)) leg(q * S * .03, -R * .72, root + r * 5, s.ty === 'A388' ? 3 : 2, [1.5, 0, 0], wide); }
+        if (kind === 'H') post([q * R * .5, -R * .8, root], [q * S * .11, floor + r, root], .05, 6);
+      }
+      const zn = nose + (light ? L * .13 : clamp(L * .125, 1.6, 7.4)), belly = light ? -R * .7 : bottom(zn), top = belly + r * (light ? .3 : 1.5), n = r * (light ? .85 : .8);
+      { const act = fold([0, top, zn], [1.75, 0, 0]), y = floor + n; post([0, top, zn], [0, y, zn], n * .24, 4, act); post([0, top, zn + n * 2], [0, mix(top, y, .5), zn], n * .12, 4, act); for (const q of light ? [0] : [-1, 1]) wheel([q * n * .55, y, zn], n, n * .55, act); }
+      if (!out.fixed && !light) for (const q of [1, -1]) grid([[[q * n * 1.1, belly + .03, zn - n * 5], [q * n * 1.1, belly + .03, zn + n]], [[0, belly + .03, zn - n * 5], [0, belly + .03, zn + n]]], 6, q < 0, undefined, [q * n * 1.1, belly + .03, zn, 1, 0, 0, q * 1.5]);
+      if (jet || kind === 'U') out.taxi = [0, mix(top, floor, .45), zn - n * .7];
+    }
+    out.low = floor; { const w = jet ? R * 1.3 : S * .2, [a, y, z] = under(w); out.land = [[a, y, z - .05], [-a, y, z - .05]]; }
     const last = secs[7]; Object.assign(out, { tip: [last[0], last[1], last[2]], top: [0, tip[1] + .1, tip[2] + tip[3]], lamp: jet || kind === 'U' ? [tp[2][0] * .65, tp[2][1] + .2 * h, tp[2][2]] : null });
   }
   const units = (p) => p && p.map((v) => v * k);
-  return { v: m.v, i: m.i, tip: units(out.tip), top: units(out.top), lamp: units(out.lamp), kind };
+  return { v: m.v, i: m.i, tip: units(out.tip), top: units(out.top), lamp: units(out.lamp), land: out.land.map(units), taxi: units(out.taxi), low: out.low * k, fixed: out.fixed, kind };
 }
+const made = new Map();
+export const model = (ty) => { const key = shapeOf(ty); let b = made.get(key); if (!b) made.set(key, b = build(ty)); return b; };     // made when first asked for

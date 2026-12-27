@@ -15,7 +15,7 @@
    scene.setLiveries({ canvas, columns, rows });         // airline drawings, see liveries.js; paint is one airline's entry
    scene.project(x, y, z);                               // CSS pixels, for HTML labels
 */
-import { build, maker, shapeOf } from './aircraft.js';
+import { maker, model, shapeOf } from './aircraft.js';
 export const LOOKS = {
   golden: { sunEl: .085, sunAz: -.2, zenith: [.09,.2,.46], mid: [.36,.31,.5], horizon: [1.05,.44,.24], glow: [1.7,.6,.17], sun: [9,4.4,1.8],
     cloudLit: [1.75,.68,.4], cloudDark: [.2,.16,.31], ambient: [.44,.4,.56], cover: .56, lights: .4, stars: 0, exposure: .8, haze: 40000, water: [.008,.05,.075], shallow: [.05,.36,.36] },
@@ -67,6 +67,10 @@ vec3 photo(vec2 p,vec2 dx,vec2 dy){vec2 n=(p-uNearBox.xy)/uNearBox.zw,m=(p-uTerB
  if(k0>0.)c=mix(c,textureGrad(uSharp0,s0,dx/uClose[0].zw,dy/uClose[0].zw).rgb,k0);
  if(k1>0.)c=mix(c,textureGrad(uSharp1,s1,dx/uClose[1].zw,dy/uClose[1].zw).rgb,k1);
  return c;}
+/* landing and taxi lights: beams from up to four lamps, falling on the ground and on aircraft ahead */
+uniform vec4 uBp[4];uniform vec3 uBd[4];
+vec3 beams(vec3 w,vec3 n,float skip){float s=0.;for(int i=0;i<4;i++){if(uBp[i].w<=0.)continue;vec3 v=w-uBp[i].xyz;float r=length(v);v/=r;
+ s+=uBp[i].w*(smoothstep(.93,.985,dot(v,uBd[i]))*.8+smoothstep(.98,.998,dot(v,uBd[i])))*(.25+.75*max(dot(n,-v),0.))/(1.+r*r/14000.)*smoothstep(skip*.6,skip+.01,r);}return vec3(1.,.96,.88)*s;}
 float ggx(float nh,float a2){float d=nh*nh*(a2-1.)+1.;return a2/(3.14159*d*d);}
 `;
 const FULL = HEAD + `out vec2 v;void main(){v=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(v*2.-1.,1.,1.);}`;
@@ -164,6 +168,7 @@ void main(){vec2 p=w.xz,dx=dFdx(p),dy=dFdy(p);if(p.x>uHole.x&&p.y>uHole.y&&p.x<u
  vec2 s0=(p-uClose[0].xy)/uClose[0].zw,s1=(p-uClose[1].xy)/uClose[1].zw;float k0=inside(s0,.03)*uStreet.x,k1=inside(s1,.03)*uStreet.y;
  if(k0>0.)gl=mix(gl,gl*.3+texture(uStreet0,s0).r*2.2,k0);if(k1>0.)gl=mix(gl,gl*.3+texture(uStreet1,s1).r*2.2,k1);
  q+=vec3(1.,.55,.24)*uLights*uLights*gl*(.25+c*2.2)*.8;
+ q+=c*beams(w,N,0.);
  o=vec4(haze(q,w),1);}`;
 
 const BLDV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec4 a;layout(location=3)in vec4 b;out vec3 w,N,l;flat out vec4 k;
@@ -191,9 +196,11 @@ void main(){float s=k.w;vec3 V=normalize(uCam-w);vec3 c,em=vec3(0);float gl=0.;v
 const SHPV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 s;layout(location=3)in vec3 b;out vec3 w,N,l;flat out vec4 k;
 void main(){w=p;N=n;l=vec3(s,abs(n.x)>abs(n.z)?1.:0.);k=vec4(b.x,b.y,0.,b.z);gl_Position=uVP*vec4(w,1);}`;
 
-const MESHV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in float m;layout(location=3)in vec3 q;uniform mat4 uM;out vec3 w,N,l;flat out float mt;
+const MESHV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in float m;layout(location=3)in vec3 q;layout(location=4)in vec4 h;layout(location=5)in vec3 x;uniform mat4 uM;uniform float uAct[7];out vec3 w,N,l;flat out float mt;
 void main(){l=q;mt=m;vec3 a=p;if(m>7.5){vec3 d=p-q;float t=uClock*(m<8.5?41.:23.),c=cos(t),s=sin(t);a=q+(m<8.5?vec3(c*d.x-s*d.y,s*d.x+c*d.y,d.z):vec3(c*d.x-s*d.z,d.y,s*d.x+c*d.z));}
- w=(uM*vec4(a,1)).xyz;N=mat3(uM)*n;gl_Position=uVP*vec4(w,1);}`;
+ vec3 nn=n;if(h.w>-.5){int i=int(h.w+.5);float g=uAct[i];if(i==0){if(g<.004)a=h.xyz;g=1.-g;}float an=length(x)*g;
+  if(abs(an)>1e-4){vec3 k=normalize(x),d=a-h.xyz;float c=cos(an),s=sin(an);a=h.xyz+d*c+cross(k,d)*s+k*dot(k,d)*(1.-c);nn=n*c+cross(k,n)*s+k*dot(k,n)*(1.-c);}}
+ w=(uM*vec4(a,1)).xyz;N=mat3(uM)*nn;gl_Position=uVP*vec4(w,1);}`;
 const MESHF = HEAD + COMMON + `in vec3 w,N,l;flat in float mt;out vec4 o;uniform sampler2D uLiv;uniform vec4 uCell,uRear;uniform vec3 uBody,uBelly,uEng;uniform vec2 uMark;uniform float uLogo;
 /* the airline's drawings: a cell holds the fin, 10 by 7.6 m, above a strip with the name for the side */
 vec3 cell(vec2 u){u=clamp(u,.015,.985);return textureGrad(uLiv,uCell.xy+u*uCell.zw,dFdx(l.zy)*uCell.zw*vec2(.1,.11),dFdy(l.zy)*uCell.zw*vec2(.1,.11)).rgb;}
@@ -218,6 +225,7 @@ void main(){vec3 V=normalize(uCam-w),n=normalize(N);if(dot(n,V)<0.)n=-n;
  vec3 q=c*(uSunCol*nl*.32+uAmb*(.6+.4*n.y)+skyL(vec3(n.x,abs(n.y)*.5+.05,n.z)*vec3(1),6.)*.28)+env*F;
  q+=uSunCol*min(ggx(max(dot(n,H),0.),a*a),40.)*(f0+(1.-f0)*pow(clamp(1.-dot(V,H),0.,1.),5.))*nl/(4.*nv+.4);
  q+=vec3(1.,.75,.45)*em;
+ q+=(c+.02)*beams(w,n,35.);
  /* logo lights: a lamp on each tailplane shines up at its side of the fin, and spills a little on what is around it */
  if(uLogo>0.&&l.z>8.&&(mt<1.5||(mt>2.5&&mt<3.5))){vec3 d=vec3(abs(l.x)-4.4,l.y-1.5,l.z-15.4);float r2=dot(d,d);
   float g=mt>2.5?.5+16./r2:mt>.5?.9*exp(-r2*.55):.3*smoothstep(.6,1.6,l.y)*exp(-r2*.03);q+=(c+.025)*vec3(1.,.95,.86)*uLogo*g;}
@@ -252,9 +260,19 @@ const WAKV = HEAD + COMMON + `layout(location=0)in vec2 c;uniform vec4 uB;out ve
 const WAKF = HEAD + COMMON + `in vec2 q;in vec3 w;out vec4 o;void main(){float y=clamp(q.y,0.,1.),x=abs(q.x),arm=y*.85+.05;float a=smoothstep(.09+y*.06,0.,abs(x-arm))*(1.-y)*.7+smoothstep(.13,0.,x)*pow(1.-y,1.5)*.9;a*=.6+.7*vnd(w.xz/7.).x;vec3 c=uAmb+uSunCol*.14;o=vec4(haze(c,w)*a,a);}`;
 
 /* Street and runway lights: one point each, thinning out with distance. Classes 0 to 5 are roads, motorway to
-   residential; 10 white, 11 green and 12 red are runway lights. */
-const LAMPV = HEAD + COMMON + `layout(location=0)in vec4 a;uniform float uPxl;out vec3 c;
-void main(){vec4 P=uVP*vec4(a.xyz,1);float d=max(P.w,1.);bool rw=a.w>9.5;float r=h21(a.xz),k=rw?1.:clamp((a.w>3.5?9000.:26000.)/d-.4*r-.25,0.,1.);
+   residential; 12 red on towers, 13 the wheel. From 20 on they are runway lights, listed in runways.js: their color
+   depends on the side they are seen from, and the glide path lights show white or red for the height of the aircraft
+   being followed, 2.5 to 3.5 degrees above the runway. */
+const LAMPV = HEAD + COMMON + `layout(location=0)in vec4 a;uniform float uPxl;uniform vec3 uPilot;out vec3 c;
+void strip(vec4 P,float d){float kind=floor(a.w),turn=fract(a.w)*6.2831853;vec2 f=vec2(sin(turn),-cos(turn));vec3 e=uCam-a.xyz;float s=dot(normalize(e.xz),f);bool front=s<0.;
+ vec3 W=vec3(3.,2.75,2.3),R=vec3(4.2,.1,.05),G=vec3(.08,3.2,.9),q=W;float on=1.,z=1.,ahead=smoothstep(.0,-.25,s);
+ if(kind==21.&&front)q=vec3(3.8,1.6,.12);else if(kind==22.)q=front?G:R;else if(kind==23.){q=W*.7;z=.7;}else if(kind==24.){q=front?R*.8:W*.7;z=.7;}
+ else if(kind==25.){on=ahead;q=W*.7;z=.7;}else if(kind==26.){on=ahead;z=1.25;}
+ else if(kind>29.&&kind<35.){on=ahead*step(fract(uClock*2.+(kind-34.)*.09),.08);q=vec3(7.,7.,8.);z=2.4;}
+ else if(kind>39.){vec3 v=uPilot-a.xyz;if(dot(v.xz,f)>-50.)v=e;on=ahead;z=1.7;q=degrees(atan(v.y,length(v.xz)))>3.5-.3333*(kind-40.)?W*1.3:R*1.2;}
+ float size=2600./d*z;if(kind>22.&&kind<26.)on*=1.-smoothstep(5000.,9000.,d);
+ gl_PointSize=clamp(size,1.5,10.*z)*uPxl;c=q*on*min(1.,.25+size*.5)*exp(-pow(d/uHaze,1.35))*(kind>29.?.75+.25*uLights:.3+.7*uLights);gl_Position=on<.01?vec4(2,2,2,1):P;}
+void main(){vec4 P=uVP*vec4(a.xyz,1);float d=max(P.w,1.);if(a.w>19.5){strip(P,d);return;}bool rw=a.w>9.5;float r=h21(a.xz),k=rw?1.:clamp((a.w>3.5?9000.:26000.)/d-.4*r-.25,0.,1.);
  float s=(rw?2600.:2100.)/d;gl_PointSize=clamp(s,1.6,rw?9.:12.)*uPxl;float dim=min(1.,.22+s*.5)*exp(-pow(d/uHaze,1.35));
  vec3 col=a.w>12.5?.5+.5*cos(uClock*.7+a.y*.12+vec3(0.,2.1,4.2)):a.w>5.5&&!rw?vec3(.12,.3,3.):rw?(a.w<10.5?vec3(3.,2.7,2.):a.w<11.5?vec3(.2,3.2,1.2):vec3(3.6,.2,.12)):r>.8?vec3(2.1,2.2,2.4):vec3(2.9,1.5,.55);
  c=col*k*dim*(rw?.35+.65*uLights:uLights*uLights);gl_Position=k*(rw?1.:uLights)<.01?vec4(2,2,2,1):P;}`;
@@ -328,8 +346,8 @@ export function createFlightScene(canvas, opts = {}) {
     gl.bindVertexArray(null); return { a, b: out, n: idx ? idx.length : 0 }; };
   const empty = gl.createVertexArray();
 
-  const solid = (m) => vao([{ data: F(m.v.flat()), sizes: [3,3,1,3] }], new Uint32Array(m.i)), boat = solid(boatMesh()), hangar = new Map();
-  const craft = (ty) => { const key = shapeOf(ty); let c = hangar.get(key); if (!c) { const b = build(ty); hangar.set(key, c = { ...solid(b), tip: b.tip, top: b.top, lamp: b.lamp, kind: b.kind }); } return c; };   // made when first seen
+  const solid = (m) => vao([{ data: F(m.v.flat()), sizes: [3,3,1,3,4,3] }], new Uint32Array(m.i)), boat = solid(boatMesh()), hangar = new Map();
+  const craft = (ty) => { const key = shapeOf(ty); let c = hangar.get(key); if (!c) { const { v, i, ...rest } = model(ty); hangar.set(key, c = { ...rest, ...solid({ v, i }) }); } return c; };   // made when first seen
   const cube = []; for (const [n, u, w] of [[[1,0,0],[0,1,0],[0,0,1]],[[-1,0,0],[0,1,0],[0,0,1]],[[0,1,0],[1,0,0],[0,0,1]],[[0,0,1],[1,0,0],[0,1,0]],[[0,0,-1],[1,0,0],[0,1,0]]]) for (const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) cube.push(...[0,1,2].map(i => (n[i]+u[i]*a+w[i]*b)/2 + (i===1 ? .5 : 0)), ...n);
   const bld = vao([{ data: F(cube), sizes: [3,3] }, { sizes: [4,4], div: 1 }])
   const corner = F([-1,-1,1,-1,-1,1,1,1]), lin = vao([{ data: F([0,-1,1,-1,0,1,1,1]), sizes: [2] }, { sizes: [3,3,4,4], div: 1 }]), spr = vao([{ data: corner, sizes: [2] }, { sizes: [4,4], div: 1 }]), wak = vao([{ data: corner, sizes: [2] }]);
@@ -370,18 +388,22 @@ export function createFlightScene(canvas, opts = {}) {
   const project = (x, y, z) => { if (!VP) return { visible: false }; const m = VP, w = m[3]*x+m[7]*y+m[11]*z+m[15]; const a = (m[0]*x+m[4]*y+m[8]*z+m[12])/w, b = (m[1]*x+m[5]*y+m[9]*z+m[13])/w;
     return { x: (a*.5+.5)*canvas.clientWidth, y: (.5-b*.5)*canvas.clientHeight, depth: w, visible: w > 1 && Math.abs(a) < 1.02 && Math.abs(b) < 1.02 }; };
   const post = (pr, target, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
-  const PINK = [1.9, .06, .95];
+  const PINK = [1.9, .06, .95], AWAY = F([0,0,0,0,0,0,0]), FIXED = F([1,0,0,0,0,0,0]);
 
   function render(f) {
     resize(); if (dirty) bake();
     const cw = canvas.clientWidth, ch = canvas.clientHeight, fov = f.fov || .9, clock = f.clock ?? f.time;
     const plane = f.ownship || (flight.actual.length ? { ...sampleTrack(flight.actual, f.time), scale: flight.scale } : null), up = [0,1,0];
+    if (plane && !f.ownship) { plane.ty = flight.ty; plane.crew = f.crew; if (f.crew) { plane.pitch += f.crew.nose - .035; if (f.crew.on) plane.roll = 0; } }
     const z = norm([0,1,2].map(i => f.eye[i] - f.target[i])), x = norm(cross(up, z)), y = cross(z, x), n = 8, fr = 200000, t = 1 / Math.tan(fov / 2);
     const V = F([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,f.eye),-dot(y,f.eye),-dot(z,f.eye),1]);
     const Pj = F([t*ch/cw,0,0,0, 0,t,0,0, 0,0,(fr+n)/(n-fr),-1, 0,0,2*fr*n/(n-fr),0]); VP = mul(Pj, V);
     const a = cw / ch / t, b = 1 / t, inv = F([x[0]*a,x[1]*a,x[2]*a,0, y[0]*b,y[1]*b,y[2]*b,0, 0,0,0,0, f.eye[0]-z[0],f.eye[1]-z[1],f.eye[2]-z[2],1]);
     const com = { uVP: VP, uCam: f.eye, uSun: sun, uSunCol: look.sun, uAmb: look.ambient, uHaze: look.haze * (1.15 + Math.max(0, f.eye[1]) / 5000), uLights: look.lights, uClock: clock, uTerBox: place ? place.midBox : [0,0,1,1], uFarBox: place ? place.farBox : [0,0,1,1], uNearBox: place ? place.nearBox : [0,0,1,1], uSharp: [0,1].map(i => close[i]?.photo ? 1 : 0), uStreet: [0,1].map(i => close[i]?.glow ? 1 : 0), uPix: 2/t/H, uRes: [W, H] };
-    const use = (pr, extra) => { gl.useProgram(pr.p); set(pr, com); if (extra) set(pr, extra); tex(pr, 'uSky', 0, skyT); if (place) { tex(pr, 'uTer', 1, place.mid); tex(pr, 'uTerFar', 2, place.far); place.photos.forEach((t, i) => tex(pr, ['uNear','uMid','uFar'][i], 3 + i, t)); tex(pr, 'uGlow', 6, place.glow);
+    const bp = new Float32Array(16), bd = new Float32Array(12), glare = (.12 + .88 * look.lights) / look.exposure; let nb = 0;      // the followed aircraft's landing lights, then its neighbors'
+    for (const o of [plane, ...(f.traffic || [])]) { if (nb > 3) break; const k = o?.crew; if (!k || !(k.land || k.taxi) || Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]) > 9000) continue; const c = craft(o.ty), m = pose(o), tilt = k.on ? .05 : .1, dir = norm([0,1,2].map(i => -m[8+i] - m[4+i] * tilt));
+      for (const [q, power] of k.land ? c.land.map(e => [e, 2.6 * glare]) : [[c.taxi || c.land[0], 1.3 * glare]]) if (nb < 4) { bp.set([...at(m, ...q), power], nb*4); bd.set(dir, nb*3); nb++; } }
+    const use = (pr, extra) => { gl.useProgram(pr.p); set(pr, com); if (extra) set(pr, extra); if (pr.u['uBp[0]']) { gl.uniform4fv(pr.u['uBp[0]'], bp); gl.uniform3fv(pr.u['uBd[0]'], bd); } tex(pr, 'uSky', 0, skyT); if (place) { tex(pr, 'uTer', 1, place.mid); tex(pr, 'uTerFar', 2, place.far); place.photos.forEach((t, i) => tex(pr, ['uNear','uMid','uFar'][i], 3 + i, t)); tex(pr, 'uGlow', 6, place.glow);
       for (const i of [0, 1]) { const c = close[i]; tex(pr, 'uSharp' + i, 8 + i, c?.photo || place.photos[0]); tex(pr, 'uStreet' + i, 10 + i, c?.glow || place.glow); }
       if (pr.u['uClose[0]']) gl.uniform4fv(pr.u['uClose[0]'], F([0,1].flatMap(i => close[i]?.box || [0,0,1,1]))); } };
     const px = H / ch;
@@ -414,10 +436,13 @@ export function createFlightScene(canvas, opts = {}) {
     const S = [], L = [];
     const light = (p, c, s) => S.push(...p, s * px, ...c, 0);
     const strobe = (m, c, k, id) => { const on = ((clock * .9 + id * .37) % 1) < .07, [x, y, z] = c.tip; light(at(m,-x,y,z), [5,.15,.1], 7*k); light(at(m,x,y,z), [.1,4,.8], 7*k); if (on) { light(at(m,-x,y+.2,z+.5), [5,5,5.6], 13*k); light(at(m,x,y+.2,z+.5), [5,5,5.6], 13*k); } };
-    const body = (o, m) => { const c = craft(o.ty); paint(o.paint, c.lamp); set(P.mesh, { uM: m }); gl.bindVertexArray(c.a); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); return c; };
+    const body = (o, m) => { const c = craft(o.ty); paint(o.paint, c.lamp); set(P.mesh, { uM: m }); gl.uniform1fv(P.mesh.u['uAct[0]'], o.crew ? F(o.crew.move) : c.fixed ? FIXED : AWAY); gl.bindVertexArray(c.a); gl.drawElements(gl.TRIANGLES, c.n, gl.UNSIGNED_INT, 0); return c; };
+    // the lamps themselves, brightest from ahead: landing lights in the wings, the taxi light on the nose gear
+    const front = (o, m, c, k) => { const a = o.crew; if (!a) return; const d = norm([f.eye[0]-o.x, f.eye[1]-o.y, f.eye[2]-o.z]), s = -(d[0]*m[8] + d[1]*m[9] + d[2]*m[10]) / Math.hypot(m[8], m[9], m[10]), g = Math.max(0, s) ** 3; if (g < .02) return;
+      if (a.land) for (const q of c.land) light(at(m, ...q), [6*g, 5.8*g, 5.2*g], (6 + 26*g) * k); if (a.taxi && c.taxi) light(at(m, ...c.taxi), [4*g, 3.8*g, 3.4*g], (4 + 14*g) * k); };
     traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > 45000) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s);
-      strobe(m, body(o, m), .55, i + 1); S.push(o.x, o.y + s * 13 + 8, o.z, 4.5 * px, 1.1, 1.25, 1.35, 3); });
-    if (plane) { const m = pose(plane), c = body(flight, m), [tx, ty, tz] = c.tip; strobe(m, c, 1, 0); if (c.lamp) for (const q of [-1, 1]) light(at(m,q*c.lamp[0],c.lamp[1],c.lamp[2]), [1.5*logo,1.4*logo,1.2*logo], 4); light(at(m,...c.top), [2.5,2.2,2], 5);
+      const c = body(o, m); strobe(m, c, .55, i + 1); front(o, m, c, .7); S.push(o.x, o.y + s * 13 + 8, o.z, 4.5 * px, 1.1, 1.25, 1.35, 3); });
+    if (plane) { const m = pose(plane), c = body({ ...flight, crew: plane.crew }, m), [tx, ty, tz] = c.tip; strobe(m, c, 1, 0); front(plane, m, c, 1); if (c.lamp) for (const q of [-1, 1]) light(at(m,q*c.lamp[0],c.lamp[1],c.lamp[2]), [1.5*logo,1.4*logo,1.2*logo], 4); light(at(m,...c.top), [2.5,2.2,2], 5);
       if (flight.actual.length && !f.ownship && c.kind !== 'C') for (const sx of [-tx, tx]) { let q = at(m, sx, ty, tz); for (let i = 1; i < 9; i++) { const r = at(pose(sampleTrack(flight.actual, f.time - i*.09), flight.scale || 1), sx, ty, tz); if (f.time - i*.09 < flight.actual[0].t) break; L.push(...q, ...r, 1,1,1,.3, 1.2*px, 0, 1-(i-1)/8, 1-i/8); q = r; } } }
 
     gl.enable(gl.BLEND); gl.depthMask(false);
@@ -429,7 +454,7 @@ export function createFlightScene(canvas, opts = {}) {
       L.push(o.x,o.y,o.z, o.x,o.ground || 0,o.z, ...c,.7, 1.1*px, 1/px, .9, .15);
       S.push(o.x,o.y,o.z, (o.color ? 25 : 34)*px, ...c, 1); }
     for (const o of f.cables || []) L.push(...o.a, ...o.b, ...o.c.map((v, i) => v * (look.ambient[i] + look.sun[i]*.3)), 1, 1.1*px, 0, 1, 1);
-    if (nLamp) { use(P.lamp, { uPxl: px }); gl.bindVertexArray(lamp.a); gl.drawArrays(gl.POINTS, 0, nLamp); }
+    if (nLamp) { use(P.lamp, { uPxl: px, uPilot: plane ? [plane.x, plane.y, plane.z] : f.eye }); gl.bindVertexArray(lamp.a); gl.drawArrays(gl.POINTS, 0, nLamp); }
     for (const o of f.lights || []) light([o.x,o.y,o.z], o.c.map(v => v * (.04 + .96*look.lights)), o.s || 5);
     use(P.lin); gl.bindVertexArray(lin.a); gl.bindBuffer(gl.ARRAY_BUFFER, lin.b[1]); gl.bufferData(gl.ARRAY_BUFFER, F(L), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, L.length / 14);
     use(P.spr); gl.bindVertexArray(spr.a); gl.bindBuffer(gl.ARRAY_BUFFER, spr.b[1]); gl.bufferData(gl.ARRAY_BUFFER, F(S), gl.DYNAMIC_DRAW); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, S.length / 8);
