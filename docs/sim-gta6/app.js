@@ -1,4 +1,4 @@
-/* The 3D airport page: recorded flights over real ground, chased by the camera, with Skywatch-1's predictions.
+/* The 3D airport page: recorded flights over real ground, chased by the camera, with Airspace-JEPA's predictions.
    The model gives positions at 1, 2, 5, 10 and 15 minutes, not a path, so spots are never joined. Each minute brings a
    new forecast from the aircraft's real position. Each spot is compared with where the aircraft really was at that
    same time, marked on the path flown.
@@ -342,7 +342,7 @@ async function airport(region, wanted) {
     const seen = TRAINED.includes(region);
     $('held').hidden = false; $('held').classList.toggle('seen', seen);
     $('held').firstChild.textContent = seen ? 'Held-out days' : 'Held-out airport';
-    $('held').lastChild.textContent = seen ? 'Skywatch-1 trained here, but never on these days.' : `Skywatch-1 never trained on ${PLACES[region]} traffic.`;
+    $('held').lastChild.textContent = seen ? 'Airspace-JEPA trained here, but never on these days.' : `Airspace-JEPA never trained on ${PLACES[region]} traffic.`;
     scene.setPlace(g); g.photos.forEach((p) => p.close()); g.photos = null;
     scene.setBuildings(g.buildings); g.buildings = null; scene.setLamps(g.lamps); g.lamps = null; scene.setStructures(g.structures); scene.setShapes(g.shapes); g.shapes = null;
     g.close.forEach(async (c, i) => {                        // the sharper photographs arrive while the flight is already on

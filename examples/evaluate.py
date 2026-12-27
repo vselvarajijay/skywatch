@@ -1,4 +1,4 @@
-"""Score Skywatch-1's per-aircraft forecasts on held-out days, against the aircraft's actual positions.
+"""Score Airspace-JEPA's per-aircraft forecasts on held-out days, against the aircraft's actual positions.
 
     python examples/evaluate.py                                   # Seattle, 2026-12-01 to 2026-12-03
     python examples/evaluate.py --region bos --days 2026-11-14:2026-12-13 --device cuda

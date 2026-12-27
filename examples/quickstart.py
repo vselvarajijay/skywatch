@@ -1,4 +1,4 @@
-"""Quickstart: download Skywatch-1 and one day of Seattle traffic, then print embeddings and forecasts.
+"""Quickstart: download Airspace-JEPA and one day of Seattle traffic, then print embeddings and forecasts.
 
     python examples/quickstart.py                    # CPU is fine: about 5 s after the download
     python examples/quickstart.py --device cuda

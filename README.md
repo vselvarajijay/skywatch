@@ -1,77 +1,182 @@
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.png">
-    <img alt="skywatch, research preview: an open JEPA world model of the airspace around airports" src="docs/assets/banner-light.png" width="100%">
-  </picture>
-</p>
+# Skywatch
 
-<p align="center">
-  <a href="#research-preview"><img src="docs/assets/badge-status.svg" alt="status: research preview" height="28"></a>
-  <a href="#research-preview"><img src="docs/assets/badge-use.svg" alt="use: not for flight operations" height="28"></a>
-  <a href="https://github.com/vselvarajijay/skywatch/issues/new/choose"><img src="docs/assets/badge-feedback.svg" alt="feedback: wanted" height="28"></a>
-</p>
+**Airspace-JEPA: a joint-embedding predictive model of the air traffic around airports, tested at airports it never
+trained on.**
 
-<p align="center">
-  <a href="https://vselvarajijay.github.io/skywatch/">How it was built</a> ·
-  <a href="https://vselvarajijay.github.io/skywatch/sim/">Skywatch Sim</a> ·
-  <a href="https://huggingface.co/vselvarajijay/skywatch-1">Model</a> ·
-  <a href="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data">Test data</a> ·
-  <a href="#quickstart">Quickstart</a> ·
-  <a href="#results">Results</a> ·
-  <a href="#research-preview">Research preview</a>
-</p>
+[Model](https://huggingface.co/vselvarajijay/Airspace-JEPA) ·
+[Test data](https://huggingface.co/datasets/vselvarajijay/Airspace-JEPA-data) ·
+[How it was built](https://vselvarajijay.github.io/skywatch/) ·
+[Replay](https://vselvarajijay.github.io/skywatch/#replay) ·
+[Issues](https://github.com/vselvarajijay/skywatch/issues/new/choose)
 
-Skywatch-1 is a self-supervised model of terminal airspace. It reads 15-minute windows of every aircraft within
-60 nm of an airport, plus the latest weather, and learns by predicting the *embedding* of what comes next (a
-JEPA) rather than raw positions. From the last two hours of traffic it gives:
+Air traffic is a set of interacting agents, partly observed, with a future that has several plausible outcomes. A lot
+of what the sensors report (jitter, dropouts, the timing of reports) is not worth predicting. That makes it a natural
+test for predicting in representation space. Airspace-JEPA learns from recorded ADS-B tracks and weather reports by
+predicting the embeddings of future windows, of hidden aircraft, and of each aircraft's own next 15 minutes.
 
-- an embedding of the whole airspace, every 15 minutes, and its prediction of the next hour;
-- an embedding for each aircraft, after it has attended to all the other traffic and the weather;
-- each aircraft's position, speed, track and climb 1, 2, 5, 10 and 15 minutes ahead, with a spread and the
-  chance it will still be airborne in the area, on the ground, gone, or out of coverage.
+This repository has the inference code, the evaluation and the data pipeline. The training code is not here; the
+[model card](https://huggingface.co/vselvarajijay/Airspace-JEPA) gives the full recipe. The model was called
+Skywatch-1 until 27 December 2026.
 
-The model has no airport names, runway layouts or procedures among its inputs, so it can be run at airports it
-has never seen. This repository has the code to download it, run it and score it on three such airports.
-For training details, see the [model card](https://huggingface.co/vselvarajijay/skywatch-1).
+> Research preview. Weights, results and interfaces can change. Not for flight, air traffic control or any safety use.
 
-> **Research preview.** Skywatch-1 is early and not finished. Weights, results and interfaces can change
-> without notice. It is not for flight, air traffic control or any safety use. [What that means](#research-preview).
+## Main findings
+
+1. **Predicting an aircraft's own future embedding teaches motion with no position loss.** Predicting the embeddings
+   of whole windows and of hidden aircraft does not. See the [ablation](#ablation-what-teaches-motion).
+2. **It transfers.** At three airports whose airspace was cut out of training, adding the embedding to a learned
+   readout of the aircraft's own track cuts the median 5-minute position error by 27% (ratio 0.733).
+   The same network with random weights gives no gain (1.000 to 1.007).
+3. **It does not transfer everywhere.** Probes for landing and takeoff counts lose to gradient boosting on raw counts at
+   two of those three airports, and the model fails two of the four criteria set before training.
+
+## Model
+
+The input is a set of aircraft, cut into 15-minute windows. Each aircraft is a track on a 10-second grid: position,
+altitude, ground speed, track angle, climb rate, flags, and its offset from the nearest airport. Each airport adds one
+weather token (the latest METAR, with the airport's position, elevation and number of runways). Airport names, runway
+layouts, procedures, flight plans and clearances are not inputs.
+
+```
+                                   15 min of tracks + weather, up to the cutoff
+                                                     |
+   tokenizer   f_tok      each track -> 15 one-minute patch tokens -> one aircraft token
+   encoder     f_win      attention over the set of aircraft, weather and 4 summary tokens
+                                                     |
+          +------------------------------------------+------------------------------+
+          |                                          |                              |
+   context encoder                          predictor (masked)               forecaster
+   8 windows of summaries, 2 h              visible aircraft                 one aircraft's patches, its token
+          |                                          |                       and the window summary
+   predictor (future)                                |                              |
+          |                                          |                              |
+   summaries at +15, 30, 45, 60 min         tokens of hidden aircraft        its patch token at +1, 2, 5, 10, 15 min
+                                                                                    |
+                                                                             heads: position, state, outcome
+```
+
+47.2 M parameters: 31.6 M trained and a 15.6 M target encoder. All horizons are predicted in parallel; there is no
+rollout. The per-aircraft forecasts use only the last 15-minute window. The two-hour context is used only to predict
+the airspace as a whole.
+
+### Objective
+
+Targets come from an exponential moving average $\bar f$ of the tokenizer and window encoder (momentum 0.996 rising to
+1.0), with a stop-gradient and LayerNorm. With $\ell$ the smooth-L1 loss, the prediction terms all have the form
+
+```math
+\mathcal{L}_{\text{pred}} = \ell\big( g(f(x), q),\ \text{sg}[\mathrm{LN}(\bar f(y))] \big)
+```
+
+where $x$ is the visible context, $y$ the hidden part, and $q$ says what is asked for: a horizon, or where a hidden
+aircraft was first heard.
+
+| Term | Predicts | Space | Weight |
+|---|---|---|---|
+| Future windows | summary tokens of the next 4 windows | embedding | 1.0, 0.8, 0.6, 0.5 |
+| Hidden aircraft | tokens of the 30 to 50% of aircraft removed, mostly in contiguous blocks | embedding | 0.5 |
+| Own future | each aircraft's patch token at 1, 2, 5, 10 and 15 min | embedding | 1.0 |
+| Variance | spread of each summary dimension, against collapse | embedding | 0.02 |
+| Heads | current state, future state, position mixture, outcome | physical units | 0.83, 0.46, 0.011, 0.076 |
+
+### Where it departs from a pure JEPA
+
+- **The released model is not trained in embedding space alone.** The heads are trained with the rest and their gradients
+  reach the encoder. They need no human labels, since the targets are the aircraft's own later reports, but
+  they are supervised in physical units. The ablation below separates the two.
+- **It is not conditioned on actions.** It predicts how traffic evolves and cannot answer what would happen if an
+  aircraft were given a different instruction. It is a world model in that limited sense, and not one to plan with.
+- **The predictor is deterministic.** It has no latent variable for the unknown part of the future. Several outcomes are
+  represented only in the decoded output, by a 5-component position mixture at 5, 10 and 15 minutes.
+- **Collapse is avoided** by the moving-average target and stop-gradient, plus a small variance term.
+- **Positions are decoded as corrections to dead reckoning**, so part of the short-range skill comes from the physics,
+  not from the network. This is why the main metric below compares against a learned readout and not a straight line.
+
+## Results
+
+### Ablation: what teaches motion
+
+Four models of one region (San Francisco Bay Area, 4,000 steps), the same except for the loss and the modules it needs. The score compares two
+learned readouts of an aircraft's position in 5 minutes: one sees the track and the embedding, the other the track
+alone. It is the ratio of their median errors, so below 1 the embedding adds something the track does not show. 33,157
+aircraft on validation days.
+
+| Loss | Loss on physical units | Ratio | Gain, 95% CI |
+|---|---|---|---|
+| A. Future windows + hidden aircraft | none | 0.995 | 15 m (−10 to 38) |
+| **B. A + own future embedding** | **none** | **0.919** | **254 m (215 to 309)** |
+| C. A + current-state head | current state | 1.008 | −25 m (−40 to −4) |
+| D. B + all heads | current and future | 0.879 | 380 m (318 to 438) |
+
+What is predicted matters more than whether physical units are supervised: C has a physical loss and learns no motion,
+B has none and does. The heads add a smaller, further gain. The released model is D trained on 209 regions. The
+ablation has not been repeated at that scale.
+
+### Transfer to unseen airports
+
+Seattle, Boston and Honolulu, 14 November to 13 December 2026. Every position inside 120 nm of them was removed from all
+training regions, and the dates are held out too. Same ratio as above, 49,353 aircraft.
+
+| Model | 5-minute ratio |
+|---|---|
+| **Airspace-JEPA**, 209 regions, step 16,000 | **0.733** (1,221 m closer, 95% CI 1,055 to 1,408) |
+| Same run, step 2,000 | 0.834 |
+| Same setup, 22 regions | 0.851 |
+| Control without the per-aircraft terms | 0.999 |
+| Random weights, 3 seeds | 1.000 to 1.007 |
+
+By airport: Seattle 0.64, Boston 0.76, Honolulu 0.86.
+
+### Decoded forecasts
+
+Median position error of the model's own forecasts, with no readout fitted, against a straight line from the last
+report. The straight line is a weak baseline, given for scale.
+
+| Ahead | Seattle | Boston | Honolulu |
+|---|---|---|---|
+| 1 min | **0.24** km vs 0.33 | **0.39** km vs 0.52 | **0.39** km vs 0.53 |
+| 2 min | **0.68** km vs 1.15 | **0.93** km vs 1.46 | **1.10** km vs 1.67 |
+| 5 min | **2.40** km vs 7.77 | **3.08** km vs 8.26 | **3.66** km vs 9.03 |
+| 10 min | **5.15** km vs 25.15 | **6.87** km vs 23.75 | **8.35** km vs 27.47 |
+| 15 min | **7.32** km vs 42.35 | **9.94** km vs 37.99 | **11.38** km vs 43.84 |
+
+At seven more airports in six countries, none of them in training, the median 5-minute error is 4.84 km, against 12.42 km for an
+interacting-multiple-model tracker and 12.68 km for constant velocity.
+
+<p align="center"><img src="docs/assets/forecast_map.png" width="560" alt="Seattle traffic with forecast positions at 1 to 15 minutes and the paths flown"></p>
+
+### What fails
+
+- **Traffic counts.** A probe on the window embedding, predicting landings and takeoffs in the next 30 minutes, scores
+  0.282 at the held-out airports against 0.438 at trained ones. Gradient boosting on raw counts beats it at Boston and
+  Honolulu.
+- **Two of four criteria fixed before training.** Motion and the random-weights control pass. Counts and the gap between
+  trained and held-out airports fail.
+- **Turns that have not started.** At 5 minutes, half of the aircraft about to turn are off by more than 6 km.
+- **Arrivals at 15 minutes.** The embedding makes them worse than the track alone (ratio 1.12).
+- **One minute ahead.** The embedding adds only 3%.
+
+The [model card](https://huggingface.co/vselvarajijay/Airspace-JEPA#evaluation) has every table, with results by flight
+type and airport.
 
 ## Quickstart
 
-Python 3.10 or later. A GPU is optional; everything here runs on a laptop CPU.
+Python 3.10 or later. It runs on a laptop CPU.
 
 ```bash
 git clone https://github.com/vselvarajijay/skywatch
 cd skywatch
 pip install -e ".[plot]"
-python examples/quickstart.py
+python examples/quickstart.py      # downloads the weights (189 MB) and one day of Seattle traffic (35 MB)
 ```
 
-The first run downloads the weights (189 MB) and one day of Seattle traffic (35 MB) from the Hugging Face Hub
-into its cache. The rest takes a few seconds:
+To reproduce the decoded-forecast table, one region at a time:
 
-```
-85 samples on 2026-12-01 in sea; device cpu
-
-airspace embeddings: {'window': (2, 12, 384), 'context': (2, 384), 'predicted': (2, 4, 384), 'window_normed': (2, 12, 384)}
-aircraft embeddings: {'mask': (2, 64), 'embedding': (56, 384), 'patch': (56, 192), 'index': (56, 2), 'hexid': (56,)}
-forecasts for 56 aircraft at [1, 2, 5, 10, 15] minutes
-
-aircraft 899088: now -11.9 km east, 46.3 km north, 7016 ft, 244 kt (heard 10 s before the cutoff)
-  + 1 min  (47.8819, -122.3869)    6867 ft   229 kt  track 120  P(airborne) 1.00   error  1.28 km (straight line:  4.32 km)
-  + 2 min  (47.8435, -122.3189)    6630 ft   214 kt  track 150  P(airborne) 1.00   error  1.75 km (straight line: 11.42 km)
-  + 5 min  (47.6843, -122.3205)    5228 ft   181 kt  track 182  P(airborne) 1.00   error  3.13 km (straight line: 45.28 km)
-  +10 min  (47.4889, -122.3763)     773 ft   130 kt  track 178  P(airborne) 0.91   error  7.30 km (straight line: 97.68 km)
-  +15 min  (47.4334, -122.2841)     602 ft    26 kt  track 150  P(airborne) 0.03   error  1.76 km (straight line: 142.69 km)
-...
+```bash
+python examples/evaluate.py --region sea --days 2026-11-14:2026-12-13
 ```
 
-That aircraft is 46 km north of Seattle at 7,000 ft, heading east-southeast. A straight line from its last
-report ends up 143 km away after 15 minutes. The model turns it south, brings it down, and expects it on
-the ground by then (3% chance it is still airborne). Where it actually was is 1.8 km from that forecast.
-
-## Use it in your own code
+### In your own code
 
 ```python
 from skywatch import hub, inference as sw
@@ -101,7 +206,7 @@ lat, lon = sw.to_latlon(fc["position"][..., 0], fc["position"][..., 1], ds.cfg.r
 
 ## Test data
 
-The [dataset](https://huggingface.co/datasets/vselvarajijay/skywatch-1-data) holds the model's test month
+The [dataset](https://huggingface.co/datasets/vselvarajijay/Airspace-JEPA-data) holds the model's test month
 (14 Nov to 13 Dec 2026) at the three airports it was scored on. The model **never trained on** these airports:
 their airspace was cut out of every training region.
 
@@ -134,80 +239,6 @@ This rebuilds exactly the published shards; `tests/test_inference.py` checks tha
 airport, add it to `skywatch/configs/airports.yaml` and a region to `skywatch/configs/regions_us.yaml`, then copy
 `examples/data_sea.yaml`. Raw files follow the [adsb.lol](https://adsb.lol) history format.
 
-## Results
-
-`examples/evaluate.py` scores the per-aircraft forecasts against where each aircraft really went, for every
-aircraft heard in the minute before each cutoff, across the whole test month:
-
-```bash
-python examples/evaluate.py --region sea --days 2026-11-14:2026-12-13
-```
-
-Median position error, model against a straight-line guess from the aircraft's last report (lower is better):
-
-| Ahead | Seattle | Boston | Honolulu |
-|---|---|---|---|
-| 1 min | **0.24** km vs 0.33 | **0.39** km vs 0.52 | **0.39** km vs 0.53 |
-| 2 min | **0.68** km vs 1.15 | **0.93** km vs 1.46 | **1.10** km vs 1.67 |
-| 5 min | **2.40** km vs 7.77 | **3.08** km vs 8.26 | **3.66** km vs 9.03 |
-| 10 min | **5.15** km vs 25.15 | **6.87** km vs 23.75 | **8.35** km vs 27.47 |
-| 15 min | **7.32** km vs 42.35 | **9.94** km vs 37.99 | **11.38** km vs 43.84 |
-| Aircraft scored at 5 min | 76,720 | 81,654 | 26,011 |
-| Outcome accuracy at 5 min | 91.3% | 89.3% | 84.1% |
-
-The straight line is a weak baseline. The model card uses a stricter one, a learned readout of each
-aircraft's own track: adding the embedding cuts that readout's 5-minute error to 0.733 of its size at these
-airports (official score, 1,221 m closer; 95% CI 1,055–1,408 m). It also has a benchmark at seven airports outside
-the training data, against constant-velocity, constant-turn and IMM trackers. The card also has the traffic-count results
-and the verdict against the rules set before training: motion and control pass, counts and the gap rule fail.
-
-`examples/forecast_map.py` draws one moment of Seattle traffic, with each aircraft's forecast and what it
-actually did:
-
-<p align="center"><img src="docs/assets/forecast_map.png" width="640" alt="Seattle traffic with 15-minute forecasts and actual paths"></p>
-
-The current weights come from the end of training (step 16,000); the first public ones came from step 2,000 and stay
-available as `hub.download_model(revision="step-2000")`. The same minute of Honolulu traffic with each, 10 minutes ahead
-(`scripts/compare_checkpoints.py`):
-
-<p align="center"><img src="docs/assets/checkpoints.png" width="900" alt="The same minute of Honolulu traffic forecast at step 2,000, with 6 of 24 aircraft within 3 nm, and at step 16,000, with 12 of 24"></p>
-
-The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the two busiest hours of the test
-month at each held-out airport, and at San Francisco (a training region, on test-month days), with a forecast every minute for every airborne aircraft, each marked right or wrong as it
-comes due. It follows one flight at a time, or shows them all; `scripts/build_replay.py` runs the model and writes that data.
-[Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/) follows one flight at a time from above, from the
-cockpit and from behind, with the path it flew and the positions the model predicted. Both can draw the step 2,000 forecasts for comparison.
-
-## Research preview
-
-Early, open to poking, not finished.
-
-**Try it for**
-- forecasting flights at the held-out airports here (Seattle, Boston, Honolulu), or at your own airport with
-  raw ADS-B
-- testing it against your own baseline
-- exploring what the embeddings learned
-
-**Not ready for**
-- flight, air traffic control or any safety use
-- airports it has not been tested on, without checking its forecasts there first
-- code that needs stable weights or a stable API
-
-**Tell us about** ([open an issue](https://github.com/vselvarajijay/skywatch/issues/new/choose))
-- flights where the forecast goes wrong
-- what happens at an airport it has never seen
-- anything confusing in the setup
-
-Weights, results and interfaces can change without notice during the preview. To keep your results
-reproducible, pin the weights and data to a revision of the Hugging Face repos:
-
-```python
-model = sw.load(hub.download_model(revision="<commit>"))
-region_dir = hub.download_data("sea", "2026-12-01", revision="<commit>")
-```
-
-The commit ids are on each repo's *Files and versions* tab.
-
 ## Repository
 
 ```
@@ -232,17 +263,35 @@ pytest -q
 
 ## Limitations
 
-- Coverage comes from volunteer receivers. It is thinner at low altitude, on the ground and at small fields,
-  and aircraft without ADS-B are missing.
-- Inputs are surveillance only: no flight plans, clearances, schedules or radio.
-- Turns are the weakest airborne case, above all ones that have not started yet. The project site has the
-  [numbers, likely causes and ideas for fixing it](https://vselvarajijay.github.io/skywatch/#issues).
-- Other known weak spots: arrivals 15 minutes out (many have landed by then) and aircraft on the ground at new
-  airports. See the model card.
+- Coverage comes from volunteer receivers. It is thinner at low altitude, on the ground and at small fields, and
+  aircraft without ADS-B are missing.
+- Inputs are surveillance and weather only. Intent (flight plans, clearances, runway in use) has to be inferred, and
+  often cannot be.
+- The project site has the [error on turns, likely causes and what we would try next](https://vselvarajijay.github.io/skywatch/#issues).
+- To keep results reproducible, pin a revision: `sw.load(hub.download_model(revision="step-16000"))`. The first public
+  weights are `step-2000`.
+
+## Related work
+
+- Y. LeCun, [A Path Towards Autonomous Machine Intelligence](https://openreview.net/forum?id=BZ5a1r-kVsf), 2022.
+- M. Assran et al., [Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture](https://arxiv.org/abs/2301.08243) (I-JEPA), 2023.
+- A. Bardes et al., [Revisiting Feature Prediction for Learning Visual Representations from Video](https://arxiv.org/abs/2404.08471) (V-JEPA), 2024.
+- A. Bardes, J. Ponce, Y. LeCun, [VICReg](https://arxiv.org/abs/2105.04906), 2021, for the variance term.
+
+## Citation
+
+```bibtex
+@misc{airspacejepa_2026,
+  title  = {Airspace-JEPA: a JEPA world model of terminal airspace (research preview)},
+  author = {vselvarajijay},
+  year   = {2026},
+  url    = {https://huggingface.co/vselvarajijay/Airspace-JEPA}
+}
+```
 
 ## License
 
 Code: [Apache-2.0](LICENSE). Model weights: research-preview license, see the
-[model card](https://huggingface.co/vselvarajijay/skywatch-1). Data: derived from [adsb.lol](https://adsb.lol)
+[model card](https://huggingface.co/vselvarajijay/Airspace-JEPA). Data: derived from [adsb.lol](https://adsb.lol)
 under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/), with weather from the Iowa Environmental
 Mesonet; see [LICENSE-DATA.txt](LICENSE-DATA.txt).

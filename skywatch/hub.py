@@ -13,8 +13,8 @@ import json
 from datetime import date, timedelta
 from pathlib import Path
 
-MODEL_REPO = "vselvarajijay/skywatch-1"
-DATA_REPO = "vselvarajijay/skywatch-1-data"
+MODEL_REPO = "vselvarajijay/Airspace-JEPA"
+DATA_REPO = "vselvarajijay/Airspace-JEPA-data"
 MODEL_FILES = ["model.safetensors", "config.json", "normalisation.json", "manifest.json", "LICENSE-DATA.txt"]
 
 # The prepared regions in the dataset: airports the model never trained on, over its test month.

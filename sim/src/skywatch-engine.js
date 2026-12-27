@@ -1,6 +1,6 @@
 // Skywatch Sim: the replay engine without its own interface. The page in ../index.html loads this document in a
 // hidden frame and asks it to paint three canvases (top down, cockpit, chase) for one flight at one time, each
-// with the recorded path and the positions Skywatch-1 predicted. The model gives positions at five times and no path
+// with the recorded path and the positions Airspace-JEPA predicted. The model gives positions at five times and no path
 // between them, so they are painted as spots and never joined.
 if(simMode){
   const INK='#f3f4f9',SOFT='#a2a8bc',NIGHT='#11131c',PINK='#ff8acb',OLD='#a48cff',GOOD='#2bb0c0',MISS='#e38c16';

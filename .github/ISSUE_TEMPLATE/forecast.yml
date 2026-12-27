@@ -1,5 +1,5 @@
 name: A forecast that goes wrong
-description: A flight, airport or moment where Skywatch-1's forecast or embedding looks wrong
+description: A flight, airport or moment where Airspace-JEPA's forecast or embedding looks wrong
 labels: [forecast]
 body:
   - type: markdown

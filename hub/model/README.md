@@ -13,15 +13,13 @@ tags:
 - trajectory-forecasting
 ---
 
-![skywatch, research preview: an open JEPA world model of the airspace around airports](https://huggingface.co/vselvarajijay/skywatch-1/resolve/main/assets/banner.png)
+# Airspace-JEPA (research preview)
 
-# Skywatch-1 (research preview)
+Airspace-JEPA is a self-supervised world model of the airspace around airports. From the last 15 minutes of traffic within 60 nm of an airport, plus the latest weather, it forecasts where each aircraft will be 1 to 15 minutes ahead. From the last two hours it predicts embeddings of the whole airspace over the next hour. It is the model behind the [Skywatch](https://github.com/vselvarajijay/skywatch) project, and was called Skywatch-1 until 27 Dec 2026; the old links redirect here.
 
-Skywatch-1 is a self-supervised world model of the airspace around airports. It reads the last two hours of traffic within 60 nm of an airport, plus the latest weather, and forecasts where each aircraft will be 1 to 15 minutes ahead. It also gives embeddings of each aircraft and of the whole airspace.
+It is a 47 M-parameter JEPA (Joint-Embedding Predictive Architecture): it learns by predicting the *embedding* of what comes next instead of reconstructing raw ADS-B reports. It is not trained in embedding space alone: small heads that decode position, state and outcome are trained with it, and their gradients reach the encoder. [What the embedding loss does by itself](#what-does-the-embedding-loss-do-by-itself) separates the two. Nothing in it is conditioned on actions, so it predicts traffic and cannot plan it. Its inputs contain no airport names, runway layouts or procedures, so it can be run at airports it has never seen. We score it at three of them: Seattle, Boston and Honolulu.
 
-It is a 47 M-parameter JEPA (Joint-Embedding Predictive Architecture): it learns by predicting the *embedding* of what comes next instead of reconstructing raw ADS-B reports. Its inputs contain no airport names, runway layouts or procedures, so it can be run at airports it has never seen. We score it at three of them: Seattle, Boston and Honolulu.
-
-**[Code](https://github.com/vselvarajijay/skywatch)** · **[Test data](https://huggingface.co/datasets/vselvarajijay/skywatch-1-data)** · **[Report a problem](https://github.com/vselvarajijay/skywatch/issues/new/choose)**
+**[Code](https://github.com/vselvarajijay/skywatch)** · **[Test data](https://huggingface.co/datasets/vselvarajijay/Airspace-JEPA-data)** · **[Report a problem](https://github.com/vselvarajijay/skywatch/issues/new/choose)**
 
 > **Not for flight, air traffic control or any safety use.** This is an early checkpoint. Weights, results and interfaces can change without notice, so pin a revision if you need reproducible numbers.
 
@@ -110,12 +108,12 @@ This is the stricter motion test. We compare a learned readout on embedding + tr
 
 | Model | Check | Held-out ratio |
 |---|---|---|
-| **Skywatch-1** (step 16,000) | official | **0.733** (1,221 m closer, 95% CI 1,055–1,408 m; 49,353 aircraft) |
-| Skywatch-1, first weights (step 2,000) | official | 0.834 (759 m closer, 95% CI 617–922 m) |
+| **Airspace-JEPA** (step 16,000) | official | **0.733** (1,221 m closer, 95% CI 1,055–1,408 m; 49,353 aircraft) |
+| Airspace-JEPA, first weights (step 2,000) | official | 0.834 (759 m closer, 95% CI 617–922 m) |
 | Earlier model | official | 0.851 (677 m closer, 95% CI 535–836 m) |
 | Control trained without per-aircraft forecasting | official | 0.999 |
 | Untrained network, same architecture (3 seeds) | official | 1.000–1.007 |
-| Skywatch-1 (step 2,000) | in-training | 0.746 |
+| Airspace-JEPA (step 2,000) | in-training | 0.746 |
 | Earlier model | in-training | 0.815 |
 
 The in-training check uses a quicker readout than the official test, so compare official with official and in-training with in-training.
@@ -133,11 +131,24 @@ The in-training check uses a quicker readout than the official test, so compare 
 
 By airport, all flights at 5 minutes: Seattle 0.64, Boston 0.76, Honolulu 0.86. The first weights (step 2,000) scored 1.02, 0.92, 0.83, 0.78 and 0.86 for all flights, and 0.75, 0.85 and 0.95 by airport.
 
+### What does the embedding loss do by itself?
+
+Four models of one region (the Bay Area, 4,000 steps), the same except for their training loss. The score is the 5-minute ratio above, on 33,157 aircraft from validation days. Below 1, the embedding helps.
+
+| Training loss | Position labels | Ratio | Gain (95% CI) |
+|---|---|---|---|
+| A: JEPA on windows and hidden aircraft | no | 0.995 | 15 m (−10 to 38) |
+| **B: A + embedding of each aircraft's own future** | **no** | **0.919** | **254 m (215 to 309)** |
+| C: A + head for each aircraft's current state | current only | 1.008 | −25 m (−40 to −4) |
+| D: B + state, future, mixture and outcome heads | yes | 0.879 | 380 m (318 to 438) |
+
+Predicting the embedding of each aircraft's own future teaches motion with no position loss at all (B). Adding the decoding heads helps further (D). This checkpoint uses D, on 209 regions. On the Bay Area's test days B scored 0.839 and D 0.818. The ablation has not been repeated at 209 regions.
+
 ### Traffic counts
 
 An MLP probe on the window embedding predicts landings and takeoffs in the next 30 minutes. The score is 1 − (probe error ÷ error of assuming the next 30 minutes repeat the last 15). Higher is better. The probe is fitted on trained regions only.
 
-| Airports | Earlier model | Skywatch-1, step 2,000 | Skywatch-1, step 16,000 |
+| Airports | Earlier model | Airspace-JEPA, step 2,000 | Airspace-JEPA, step 16,000 |
 |---|---|---|---|
 | Trained | 0.404 | 0.417 | **0.438** |
 | Held-out, pooled | 0.137 | 0.230 | **0.282** |
@@ -156,8 +167,8 @@ The model's own position forecasts (no readout fitted) against three standard tr
 | Straight line (constant velocity) | 0.36 km | 1.68 km | 12.68 km | 33.66 km |
 | Constant turn | 0.54 km | 2.38 km | 13.84 km | 30.45 km |
 | IMM filter (straight + turn) | 0.44 km | 1.92 km | 12.42 km | 28.72 km |
-| Skywatch-1, step 2,000 | 0.39 km | 1.39 km | 6.23 km | 13.32 km |
-| **Skywatch-1, step 16,000** | **0.31 km** | **1.01 km** | **4.84 km** | **8.18 km** |
+| Airspace-JEPA, step 2,000 | 0.39 km | 1.39 km | 6.23 km | 13.32 km |
+| **Airspace-JEPA, step 16,000** | **0.31 km** | **1.01 km** | **4.84 km** | **8.18 km** |
 
 - **At every one of the seven airports** it beats the straight line at 1, 2 and 5 minutes. At 5 minutes its error ranges from 3.1 km (Pittsburgh–Butler) to 5.7 km (Heathrow), against 6.7 to 17.4 km for the straight line.
 - **Aircraft about to turn** (track changes by 20° or more later, not turning yet): 1.49, 3.03 and 6.04 km at 1, 2 and 5 minutes, against 2.26, 5.39 and 18.74 km for the straight line.
@@ -279,21 +290,22 @@ By airport, all flights at 5 minutes: Seattle 0.77, Boston 0.88, Honolulu 0.955.
 | round 2 D, step 2,000 | 23 Dec 2026 | First public weights. 209 regions. Held-out count scores final; motion interim |
 | (same weights) | 24 Dec 2026 | Card only: official held-out motion (0.834), verdict against the pre-set rules, weak spots |
 | round 2 D, step 16,000 | 25 Dec 2026 | Final checkpoint of the same run. Held-out motion 0.733, counts 0.282, benchmark on seven unseen airports. Tags `step-2000` and `step-16000` |
+| (same weights) | 27 Dec 2026 | Renamed from Skywatch-1 to Airspace-JEPA. Weights and tags unchanged |
 
 ## License
 
-- **Weights:** released as a research preview. No formal license text has been published yet. To ask about a specific use, open a [discussion](https://huggingface.co/vselvarajijay/skywatch-1/discussions).
+- **Weights:** released as a research preview. No formal license text has been published yet. To ask about a specific use, open a [discussion](https://huggingface.co/vselvarajijay/Airspace-JEPA/discussions).
 - **Code on GitHub:** [Apache-2.0](https://github.com/vselvarajijay/skywatch/blob/main/LICENSE).
 - **Data:** contains information from adsb.lol, which is made available under the [ODbL 1.0](https://opendatacommons.org/licenses/odbl/1-0/). METAR observations courtesy of the Iowa Environmental Mesonet, Iowa State University. See `LICENSE-DATA.txt`.
 
 ## Citation
 
 ```bibtex
-@misc{skywatch1_2026,
-  title  = {Skywatch-1: a JEPA world model of terminal airspace (research preview)},
+@misc{airspacejepa_2026,
+  title  = {Airspace-JEPA: a JEPA world model of terminal airspace (research preview)},
   author = {vselvarajijay},
   year   = {2026},
-  url    = {https://huggingface.co/vselvarajijay/skywatch-1}
+  url    = {https://huggingface.co/vselvarajijay/Airspace-JEPA}
 }
 ```
 

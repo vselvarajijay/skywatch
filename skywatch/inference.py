@@ -1,7 +1,7 @@
 """Small inference API for the released Skywatch model.
 
     from skywatch import inference as sw
-    model = sw.load(device="cpu")       # downloads the weights from the Hugging Face Hub; or load("path/to/skywatch-1")
+    model = sw.load(device="cpu")       # downloads the weights from the Hugging Face Hub; or load("path/to/Airspace-JEPA")
     ds = sw.dataset(model, "sea", "path/to/prepared/sea", days=[date(2026, 12, 1)])
     batch = sw.collate([ds[0], ds[1]])
     sw.embed_windows(model, batch); sw.aircraft_embeddings(model, batch); sw.own_forecasts(model, batch)

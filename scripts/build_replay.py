@@ -22,7 +22,7 @@ window.stride_s: 60, one folder per region), and the model then forecasts every 
 still 15 minutes long and 15 minutes apart, as in training; only where the cutoff may fall changes.
 
 For each region it picks the busiest hours of the test month (the most aircraft airborne within 70 km), then
-runs Skywatch-1 at every 5-minute cutoff of each hour. A file holds, per hour:
+runs Airspace-JEPA at every 5-minute cutoff of each hour. A file holds, per hour:
 
   tracks     every aircraft's reported path at 20 s steps, from 15 minutes before the first cutoff to 15 minutes
              after the last one, in units of 10 m east / north of the airport and 100 ft, with its flight number (f) and type (ty) if --prepared or --data has them
@@ -267,7 +267,7 @@ for region in a.region or hub.REGIONS:
            "airports": [{"icao": p.icao, "x": round(config.enu(p.lat, p.lon, *reg.ref)[0] / 10),
                          "y": round(config.enu(p.lat, p.lon, *reg.ref)[1] / 10)} for p in reg.airports],
            "runways": [r for p in reg.airports for r in runways(p, reg.ref)], "outlines": outlines(reg.ref), "hours": hours,
-           "model": "vselvarajijay/skywatch-1"}
+           "model": "vselvarajijay/Airspace-JEPA"}
     older, alt, older_alt = ([h.pop(k) for h in hours] for k in ("older", "alt", "older_alt"))
     if a.altitudes:
         kept = json.loads((out_dir / f"{region}.json").read_text())["hours"]
@@ -283,7 +283,7 @@ for region in a.region or hub.REGIONS:
         continue
     if a.previous:
         (out_dir / f"{region}-{a.previous}.json").write_text(json.dumps(
-            {"region": region, "model": "vselvarajijay/skywatch-1", "revision": a.previous, "hours": older},
+            {"region": region, "model": "vselvarajijay/Airspace-JEPA", "revision": a.previous, "hours": older},
             separators=(",", ":")))
     path = out_dir / f"{region}.json"
     path.write_text(json.dumps(doc, separators=(",", ":")))

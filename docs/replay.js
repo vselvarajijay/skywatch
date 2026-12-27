@@ -1,4 +1,4 @@
-/* Airspace replay: a busy hour of traffic with Skywatch-1's forecasts. The model gives positions at 1, 2, 5, 10 and 15
+/* Airspace replay: a busy hour of traffic with Airspace-JEPA's forecasts. The model gives positions at 1, 2, 5, 10 and 15
    minutes, not a path, so the map draws spots and never joins them. Each minute brings a new forecast from the
    aircraft's real position. This is a recording, so every spot can be checked at once: teal dot if the aircraft
    really was within a tolerance in nautical miles of it at that minute, amber cross if not, with a line to where it

@@ -1,6 +1,6 @@
 ---
 license: odbl
-pretty_name: Skywatch-1 test data
+pretty_name: Airspace-JEPA test data
 viewer: false
 tags:
   - aviation
@@ -12,11 +12,9 @@ size_categories:
   - 1M<n<10M
 ---
 
-<p align="center"><img src="https://huggingface.co/datasets/vselvarajijay/skywatch-1-data/resolve/main/assets/banner.png" alt="skywatch, research preview: an open JEPA world model of the airspace around airports" width="100%"></p>
+# Airspace-JEPA test data
 
-# Skywatch-1 test data
-
-Prepared inputs for [Skywatch-1](https://huggingface.co/vselvarajijay/skywatch-1), a self-supervised world model
+Prepared inputs for [Airspace-JEPA](https://huggingface.co/vselvarajijay/Airspace-JEPA), a self-supervised world model
 of terminal airspace, at the three airports it was scored on and **never trained on**: Seattle (KSEA), Boston
 (KBOS) and Honolulu (PHNL). Each region is a 60 nm circle below 18,000 ft, over the model's test month,
 **14 Nov to 13 Dec 2026**. The airspace of all three was removed from every training region.

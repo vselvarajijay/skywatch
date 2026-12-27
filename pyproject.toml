@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "skywatch"
 version = "0.1.0a1"
-description = "Research preview: inference code and examples for Skywatch-1, a self-supervised (JEPA) model of terminal airspace."
+description = "Research preview: inference code and examples for Airspace-JEPA, a self-supervised (JEPA) model of terminal airspace."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
@@ -31,8 +31,8 @@ plot = ["matplotlib>=3.8"]
 dev = ["pytest>=8"]
 
 [project.urls]
-Model = "https://huggingface.co/vselvarajijay/skywatch-1"
-Dataset = "https://huggingface.co/datasets/vselvarajijay/skywatch-1-data"
+Model = "https://huggingface.co/vselvarajijay/Airspace-JEPA"
+Dataset = "https://huggingface.co/datasets/vselvarajijay/Airspace-JEPA-data"
 Issues = "https://github.com/vselvarajijay/skywatch/issues"
 
 [tool.setuptools.packages.find]

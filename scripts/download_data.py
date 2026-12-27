@@ -1,4 +1,4 @@
-"""Download the Skywatch-1 weights and test data from the Hugging Face Hub.
+"""Download the Airspace-JEPA weights and test data from the Hugging Face Hub.
 
     python scripts/download_data.py --sample                          # weights + one Seattle day (about 220 MB)
     python scripts/download_data.py --region bos --days 2026-12-01:2026-12-07

@@ -2,7 +2,7 @@
 
     python scripts/build_sim_forecasts.py --prepared data/replay-1min/prepared/bay_area --device cpu
 
-Skywatch Sim replays San Francisco Bay traffic on 13 December 2026, noon to 3 pm Pacific. This runs Skywatch-1 at
+Skywatch Sim replays San Francisco Bay traffic on 13 December 2026, noon to 3 pm Pacific. This runs Airspace-JEPA at
 every minute of that recording. The Bay Area was a training region; the day is in its test month, so it is
 held out by date and not by airspace.
 
@@ -80,7 +80,7 @@ for m in range(MINUTES):
     if m % 30 == 0:
         print(f"minute {m}: {len(rows)} aircraft")
 
-doc = {"model": "vselvarajijay/skywatch-1", "start": START.strftime("%Y-%m-%dT%H:%M:%SZ"), "every_s": 60,
+doc = {"model": "vselvarajijay/Airspace-JEPA", "start": START.strftime("%Y-%m-%dT%H:%M:%SZ"), "every_s": 60,
        "held_out": "date", "lead_s": [-10, *(60 * h - 10 for h in sw.HORIZONS_MIN)], "minutes": minutes}
 out = Path(a.out)
 out.write_text(json.dumps(doc, separators=(",", ":")))

@@ -2,7 +2,7 @@
 
 Fly along with recorded San Francisco Bay flights from three views at once: **top down**, **cockpit** and **chase**.
 Each view draws the path the aircraft flew in white and the positions
-[Skywatch-1](https://huggingface.co/vselvarajijay/skywatch-1) predicted in pink.
+[Airspace-JEPA](https://huggingface.co/vselvarajijay/Airspace-JEPA) predicted in pink.
 
 **[Open Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/)**
 
