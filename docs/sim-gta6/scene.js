@@ -6,6 +6,8 @@
    scene.setPlace({ mid, far, near, photos, glow });     // real ground: see setPlace below
    scene.setBuildings(Float32Array);                     // 8 numbers each: x, y, z, rotation, width, height, depth, seed
    scene.setStructures([{ x, y, z, w, d, h, rot, kind }]);   // bridges
+   scene.setShapes([Float32Array]);                      // true building shapes: 11 numbers per vertex, see VERT in app.js
+   scene.setClose(i, { box, photo, glow });              // a sharper square: photo image, glow { n, data } of its street lamps
    scene.setLamps(Float32Array);                         // 4 numbers each: x, y, z, class
    scene.setFlight({ actual: [{ t, x, y, z }], predictions: [{ label, t, x, y, z, near, miss, color }], scale });
    scene.setLook('golden' | 'dusk' | 'night' | 'day');
@@ -41,7 +43,7 @@ const HEAD = `#version 300 es
 precision highp float; precision highp int; precision highp sampler2D;
 `;
 const COMMON = `
-uniform mat4 uVP; uniform vec3 uCam,uSun,uSunCol,uAmb; uniform float uHaze,uLights,uClock; uniform sampler2D uSky,uTer,uTerFar,uNear,uMid,uFar,uGlow; uniform vec4 uTerBox,uFarBox,uNearBox;
+uniform mat4 uVP; uniform vec3 uCam,uSun,uSunCol,uAmb; uniform float uHaze,uLights,uClock; uniform sampler2D uSky,uTer,uTerFar,uNear,uMid,uFar,uGlow,uSharp0,uSharp1; uniform vec4 uTerBox,uFarBox,uNearBox,uClose[2]; uniform vec2 uSharp;
 float h21(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 vec3 vnd(vec2 p){vec2 i=floor(p),f=p-i,u=f*f*f*(f*(f*6.-15.)+10.),du=30.*f*f*(f*(f-2.)+1.);
  float a=h21(i),b=h21(i+vec2(1,0)),c=h21(i+vec2(0,1)),d=h21(i+1.);
@@ -59,6 +61,9 @@ vec3 photo(vec2 p,vec2 dx,vec2 dy){vec2 n=(p-uNearBox.xy)/uNearBox.zw,m=(p-uTerB
  if(b<1.)c=textureGrad(uFar,f,dx/uFarBox.zw,dy/uFarBox.zw).rgb;
  if(b>0.&&a<1.)c=mix(c,textureGrad(uMid,m,dx/uTerBox.zw,dy/uTerBox.zw).rgb,b);
  if(a>0.)c=mix(c,textureGrad(uNear,n,dx/uNearBox.zw,dy/uNearBox.zw).rgb,a);
+ vec2 s0=(p-uClose[0].xy)/uClose[0].zw,s1=(p-uClose[1].xy)/uClose[1].zw;float k0=inside(s0,.03)*uSharp.x,k1=inside(s1,.03)*uSharp.y;
+ if(k0>0.)c=mix(c,textureGrad(uSharp0,s0,dx/uClose[0].zw,dy/uClose[0].zw).rgb,k0);
+ if(k1>0.)c=mix(c,textureGrad(uSharp1,s1,dx/uClose[1].zw,dy/uClose[1].zw).rgb,k1);
  return c;}
 float ggx(float nh,float a2){float d=nh*nh*(a2-1.)+1.;return a2/(3.14159*d*d);}
 `;
@@ -129,7 +134,7 @@ void main(){vec3 V=uCam-w;float d=length(V);V/=d;float foot=d*uPix/sqrt(max(V.y,
 const RN = 128;
 const TERV = HEAD + COMMON + `layout(location=0)in vec2 p;uniform vec3 uRing;out vec3 w;void main(){vec2 g=p*${RN}.,q=uRing.xy+g*uRing.z;vec2 far=abs(q-uCam.xz)/(uRing.z*${RN / 2}.);
  float a=clamp((max(far.x,far.y)-.72)/.2,0.,1.);q-=fract(g*.5)*2.*uRing.z*a;w=vec3(q.x,max(ter(q).x,0.),q.y);gl_Position=uVP*vec4(w,1);}`;
-const TERF = HEAD + COMMON + `in vec3 w;out vec4 o;uniform float uPix,uDay,uRwN;uniform vec4 uHole,uRw[8];
+const TERF = HEAD + COMMON + `in vec3 w;out vec4 o;uniform float uPix,uDay,uRwN;uniform sampler2D uStreet0,uStreet1;uniform vec2 uStreet;uniform vec4 uHole,uRw[8];
 float bar(float x,float a,float b,float f){return smoothstep(a-f,a+f,x)*smoothstep(b+f,b-f,x);}
 /* runways, 46 m wide: worn asphalt with painted edges, centre line, thresholds and touchdown marks */
 vec4 runway(vec2 p,float foot){vec4 r=vec4(0);for(int i=0;i<int(uRwN);i++){vec2 a=uRw[i].xy,d=uRw[i].zw-a;float L=length(d);d/=L;vec2 q=p-a;float s=dot(q,d),x=q.x*d.y-q.y*d.x,ax=abs(x),e=min(s,L-s),f=max(foot,.15);
@@ -154,6 +159,8 @@ void main(){vec2 p=w.xz,dx=dFdx(p),dy=dFdy(p);if(p.x>uHole.x&&p.y>uHole.y&&p.x<u
  vec3 q=c*L*uDay;
  if(t.y>.5){vec3 V=normalize(uCam-w),n=normalize(vec3((vnd(p/9.+uClock*.2).yz)*.04,1.).xzy),r=reflect(-V,n);r.y=abs(r.y);float F=.03+.97*pow(1.-max(dot(n,V),0.),5.);q=mix(vec3(.012,.03,.035)*(uAmb+uSunCol*flatl),skyL(r,2.),F);}
  vec2 gu=(p-uTerBox.xy)/uTerBox.zw;float gl=texture(uGlow,gu).r*step(0.,min(min(gu.x,gu.y),min(1.-gu.x,1.-gu.y)));
+ vec2 s0=(p-uClose[0].xy)/uClose[0].zw,s1=(p-uClose[1].xy)/uClose[1].zw;float k0=inside(s0,.03)*uStreet.x,k1=inside(s1,.03)*uStreet.y;
+ if(k0>0.)gl=mix(gl,gl*.3+texture(uStreet0,s0).r*2.2,k0);if(k1>0.)gl=mix(gl,gl*.3+texture(uStreet1,s1).r*2.2,k1);
  q+=vec3(1.,.55,.24)*uLights*uLights*gl*(.25+c*2.2)*.8;
  o=vec4(haze(q,w),1);}`;
 
@@ -161,20 +168,26 @@ const BLDV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in v
 void main(){vec3 q=p*b.xyz;float s=sin(a.w),c=cos(a.w);w=vec3(c*q.x-s*q.z,q.y,s*q.x+c*q.z)+a.xyz;N=vec3(c*n.x-s*n.z,n.y,s*n.x+c*n.z);l=vec3(abs(n.x)>.5?q.z:q.x,q.y,abs(n.x));k=b;gl_Position=uVP*vec4(w,1);}`;
 const BLDF = HEAD + COMMON + `in vec3 w,N,l;flat in vec4 k;out vec4 o;
 void main(){float s=k.w;vec3 V=normalize(uCam-w);vec3 c,em=vec3(0);float gl=0.;vec2 dx=dFdx(w.xz),dy=dFdy(w.xz);vec3 ph=pow(photo(w.xz,dx,dy),vec3(.85))*1.35;
- if(s>=2.){c=s>=4.?vec3(.62,.12,.06):s>=3.?vec3(.07,.07,.08):vec3(.5,.47,.45);}
- else{float r=h21(vec2(s*91.,3.));c=r<.3?vec3(.8,.66,.56):r<.5?vec3(.78,.5,.45):r<.7?vec3(.52,.68,.66):r<.85?vec3(.85,.8,.72):vec3(.25,.31,.38);
+ if(s>=2.){c=s>=5.?vec3(.8,.79,.76):s>=4.?vec3(.62,.12,.06):s>=3.?vec3(.07,.07,.08):vec3(.5,.47,.45);}
+ else{float r=h21(vec2(s*91.,3.));bool glass=k.y>55.&&h21(vec2(s*53.,2.))>.4;c=r<.3?vec3(.8,.66,.56):r<.5?vec3(.78,.5,.45):r<.7?vec3(.52,.68,.66):r<.85?vec3(.85,.8,.72):vec3(.25,.31,.38);
+  if(glass)c=mix(vec3(.16,.21,.26),vec3(.3,.37,.4),r);if(k.x<0.){float q=-k.x-1.;c=pow(vec3(floor(q/1024.),mod(floor(q/32.),32.),mod(q,32.))/31.,vec3(2.2))*.9+.02;}
   if(N.y<.5){vec2 g=vec2(l.x/3.4,l.y/3.7),id=floor(g),f=fract(g);float fw=max(fwidth(g.x),fwidth(g.y));float a=smoothstep(.9,.25,fw),home=smoothstep(16.,9.,k.y);c=mix(c,mix(vec3(.62,.58,.53),c,.35),home);
-   float wi=step(.16,f.x)*step(f.x,.84)*step(.25,f.y)*step(f.y,.85);gl=mix(.48,wi,a)*mix(1.,.35,home);
-   float on=step(1.-.3*uLights,h21(id+s*777.+l.z*31.));
+   float wi=step(.16,f.x)*step(f.x,.84)*step(.25,f.y)*step(f.y,.85);if(glass)wi=step(.05,f.x)*step(.14,f.y);gl=mix(.48,wi,a)*mix(1.,.35,home);if(glass)gl=mix(.85,wi,a);
+   float on=step(1.-(k.y>40.?.42:.3)*uLights,h21(id+s*777.+l.z*31.));
    vec3 lc=mix(vec3(1.,.62,.28),vec3(.8,.9,1.),step(.72,h21(id*1.7+s*55.)));
-   em=lc*uLights*mix(.075,wi*on,a)*1.5;
+   em=lc*uLights*mix(k.y>40.?.11:.075,wi*on,a)*1.5;
    if(k.y>70.&&h21(vec2(s*37.,8.))>.6){float cr=smoothstep(k.y-4.,k.y-3.,l.y);em+=mix(vec3(1.5,.12,.75),vec3(.08,1.1,1.3),step(.5,h21(vec2(s*13.,1.))))*cr*uLights*2.2;}
    em*=mix(1.,.55,home);
   }else c=ph;}
+ if(s>=5.)em=c*vec3(1.,.93,.82)*uLights*uLights*.3;
  vec3 L=uSunCol*max(dot(N,uSun),0.)*.55+uAmb*(.62+.38*N.y)*mix(.55,1.,smoothstep(0.,25.,l.y+N.y*30.));
  vec3 R=reflect(-V,N);R.y=abs(R.y);float F=.06+.94*pow(clamp(1.-dot(N,V),0.,1.),5.);
  vec3 q=mix(c,c*.22,gl)*L+skyL(R,3.)*gl*(.22+F*.7)+em;
  o=vec4(haze(q,w),1);}`;
+
+/* buildings in their true shape share the look of the boxes; k.x below zero is a color of their own */
+const SHPV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec2 s;layout(location=3)in vec3 b;out vec3 w,N,l;flat out vec4 k;
+void main(){w=p;N=n;l=vec3(s,abs(n.x)>abs(n.z)?1.:0.);k=vec4(b.x,b.y,0.,b.z);gl_Position=uVP*vec4(w,1);}`;
 
 const MESHV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in float m;uniform mat4 uM;out vec3 w,N,l;flat out float mt;
 void main(){l=p;mt=m;w=(uM*vec4(p,1)).xyz;N=mat3(uM)*n;gl_Position=uVP*vec4(w,1);}`;
@@ -231,7 +244,7 @@ const WAKF = HEAD + COMMON + `in vec2 q;in vec3 w;out vec4 o;void main(){float y
 const LAMPV = HEAD + COMMON + `layout(location=0)in vec4 a;uniform float uPxl;out vec3 c;
 void main(){vec4 P=uVP*vec4(a.xyz,1);float d=max(P.w,1.);bool rw=a.w>9.5;float r=h21(a.xz),k=rw?1.:clamp((a.w>3.5?9000.:26000.)/d-.4*r-.25,0.,1.);
  float s=(rw?2600.:2100.)/d;gl_PointSize=clamp(s,1.6,rw?9.:12.)*uPxl;float dim=min(1.,.22+s*.5)*exp(-pow(d/uHaze,1.35));
- vec3 col=rw?(a.w<10.5?vec3(3.,2.7,2.):a.w<11.5?vec3(.2,3.2,1.2):vec3(3.6,.2,.12)):r>.8?vec3(2.1,2.2,2.4):vec3(2.9,1.5,.55);
+ vec3 col=a.w>12.5?.5+.5*cos(uClock*.7+a.y*.12+vec3(0.,2.1,4.2)):a.w>5.5&&!rw?vec3(.12,.3,3.):rw?(a.w<10.5?vec3(3.,2.7,2.):a.w<11.5?vec3(.2,3.2,1.2):vec3(3.6,.2,.12)):r>.8?vec3(2.1,2.2,2.4):vec3(2.9,1.5,.55);
  c=col*k*dim*(rw?.35+.65*uLights:uLights*uLights);gl_Position=k*(rw?1.:uLights)<.01?vec4(2,2,2,1):P;}`;
 const LAMPF = HEAD + `in vec3 c;out vec4 o;void main(){vec2 q=gl_PointCoord*2.-1.;float r=dot(q,q);o=vec4(c*(exp(-r*4.)+.7*exp(-r*30.))*smoothstep(1.,.6,r),0);}`;
 
@@ -321,7 +334,7 @@ export function createFlightScene(canvas, opts = {}) {
     const u = {}; for (let i = 0; i < gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(p, i).name; u[n] = gl.getUniformLocation(p, n); }
     return { p, u };
   };
-  const P = { bake: prog(FULL, BAKE), sky: prog(FULL, SKYF), water: prog(WATERV, WATER), ter: prog(TERV, TERF), bld: prog(BLDV, BLDF), mesh: prog(MESHV, MESHF), rib: prog(RIBV, RIBF), lin: prog(LINV, LINF), spr: prog(SPRV, SPRF), wak: prog(WAKV, WAKF), down: prog(FULL, DOWN), up: prog(FULL, UP), post: prog(FULL, POST), lamp: prog(LAMPV, LAMPF) };
+  const P = { bake: prog(FULL, BAKE), sky: prog(FULL, SKYF), water: prog(WATERV, WATER), ter: prog(TERV, TERF), shp: prog(SHPV, BLDF), bld: prog(BLDV, BLDF), mesh: prog(MESHV, MESHF), rib: prog(RIBV, RIBF), lin: prog(LINV, LINF), spr: prog(SPRV, SPRF), wak: prog(WAKV, WAKF), down: prog(FULL, DOWN), up: prog(FULL, UP), post: prog(FULL, POST), lamp: prog(LAMPV, LAMPF) };
   const set = (pr, o) => { for (const k in o) { const l = pr.u[k]; if (l == null) continue; const v = o[k]; if (v.length === 16) gl.uniformMatrix4fv(l, false, v); else if (v.length) gl['uniform' + v.length + 'fv'](l, v); else gl.uniform1f(l, v); } };
   const tex = (pr, n, unit, t) => { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, t); if (pr.u[n] != null) gl.uniform1i(pr.u[n], unit); };
   const mkTex = (w, h, ifmt, fmt, type, data, mip, rep) => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, ifmt, w, h, 0, fmt, type, data);
@@ -339,7 +352,7 @@ export function createFlightScene(canvas, opts = {}) {
   const tv = new Float32Array((RN+1)**2*2), ti = new Uint32Array(RN*RN*6);
   for (let y = 0, i = 0; y <= RN; y++) for (let x = 0; x <= RN; x++) { tv[i++] = x/RN; tv[i++] = y/RN; }
   for (let y = 0, i = 0; y < RN; y++) for (let x = 0; x < RN; x++) { const a = y*(RN+1)+x; ti.set([a,a+RN+1,a+1,a+1,a+RN+1,a+RN+2], i); i += 6; }
-  const terV = vao([{ data: tv, sizes: [2] }], ti), lamp = vao([{ sizes: [4] }]), str = vao([{ data: F(cube), sizes: [3,3] }, { sizes: [4,4], div: 1 }]); let nLamp = 0, nStr = 0, chunks = [], place = null;
+  const terV = vao([{ data: tv, sizes: [2] }], ti), lamp = vao([{ sizes: [4] }]), str = vao([{ data: F(cube), sizes: [3,3] }, { sizes: [4,4], div: 1 }]); let shapes = [], close = [], nLamp = 0, nStr = 0, chunks = [], place = null;
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic'), f32 = gl.getExtension('OES_texture_float_linear');
   const rib = vao([{ sizes: [3,2,3] }]); let nRib = 0, flight = { actual: [], predictions: [] };
 
@@ -366,7 +379,7 @@ export function createFlightScene(canvas, opts = {}) {
     T.hdr = tgt(W, H); for (let i = 1; i < 8 && (H >> i) > 6; i++) T.mips.push(tgt(Math.max(1, W >> i), Math.max(1, H >> i)));
   };
 
-  let VP = null, drawn = 0;
+  let VP = null, drawn = 0, photoOf = null;
   const project = (x, y, z) => { if (!VP) return { visible: false }; const m = VP, w = m[3]*x+m[7]*y+m[11]*z+m[15]; const a = (m[0]*x+m[4]*y+m[8]*z+m[12])/w, b = (m[1]*x+m[5]*y+m[9]*z+m[13])/w;
     return { x: (a*.5+.5)*canvas.clientWidth, y: (.5-b*.5)*canvas.clientHeight, depth: w, visible: w > 1 && Math.abs(a) < 1.02 && Math.abs(b) < 1.02 }; };
   const post = (pr, target, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
@@ -380,8 +393,10 @@ export function createFlightScene(canvas, opts = {}) {
     const V = F([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,f.eye),-dot(y,f.eye),-dot(z,f.eye),1]);
     const Pj = F([t*ch/cw,0,0,0, 0,t,0,0, 0,0,(fr+n)/(n-fr),-1, 0,0,2*fr*n/(n-fr),0]); VP = mul(Pj, V);
     const a = cw / ch / t, b = 1 / t, inv = F([x[0]*a,x[1]*a,x[2]*a,0, y[0]*b,y[1]*b,y[2]*b,0, 0,0,0,0, f.eye[0]-z[0],f.eye[1]-z[1],f.eye[2]-z[2],1]);
-    const com = { uVP: VP, uCam: f.eye, uSun: sun, uSunCol: look.sun, uAmb: look.ambient, uHaze: look.haze * (1.15 + Math.max(0, f.eye[1]) / 5000), uLights: look.lights, uClock: clock, uTerBox: place ? place.midBox : [0,0,1,1], uFarBox: place ? place.farBox : [0,0,1,1], uNearBox: place ? place.nearBox : [0,0,1,1], uPix: 2/t/H, uRes: [W, H] };
-    const use = (pr, extra) => { gl.useProgram(pr.p); set(pr, com); if (extra) set(pr, extra); tex(pr, 'uSky', 0, skyT); if (place) { tex(pr, 'uTer', 1, place.mid); tex(pr, 'uTerFar', 2, place.far); place.photos.forEach((t, i) => tex(pr, ['uNear','uMid','uFar'][i], 3 + i, t)); tex(pr, 'uGlow', 6, place.glow); } };
+    const com = { uVP: VP, uCam: f.eye, uSun: sun, uSunCol: look.sun, uAmb: look.ambient, uHaze: look.haze * (1.15 + Math.max(0, f.eye[1]) / 5000), uLights: look.lights, uClock: clock, uTerBox: place ? place.midBox : [0,0,1,1], uFarBox: place ? place.farBox : [0,0,1,1], uNearBox: place ? place.nearBox : [0,0,1,1], uSharp: [0,1].map(i => close[i]?.photo ? 1 : 0), uStreet: [0,1].map(i => close[i]?.glow ? 1 : 0), uPix: 2/t/H, uRes: [W, H] };
+    const use = (pr, extra) => { gl.useProgram(pr.p); set(pr, com); if (extra) set(pr, extra); tex(pr, 'uSky', 0, skyT); if (place) { tex(pr, 'uTer', 1, place.mid); tex(pr, 'uTerFar', 2, place.far); place.photos.forEach((t, i) => tex(pr, ['uNear','uMid','uFar'][i], 3 + i, t)); tex(pr, 'uGlow', 6, place.glow);
+      for (const i of [0, 1]) { const c = close[i]; tex(pr, 'uSharp' + i, 8 + i, c?.photo || place.photos[0]); tex(pr, 'uStreet' + i, 10 + i, c?.glow || place.glow); }
+      if (pr.u['uClose[0]']) gl.uniform4fv(pr.u['uClose[0]'], F([0,1].flatMap(i => close[i]?.box || [0,0,1,1]))); } };
     const px = H / ch;
 
     gl.bindFramebuffer(gl.FRAMEBUFFER, T.ms); gl.viewport(0, 0, W, H); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); gl.disable(gl.BLEND); gl.disable(gl.DEPTH_TEST); gl.disable(gl.CULL_FACE);
@@ -400,6 +415,7 @@ export function createFlightScene(canvas, opts = {}) {
     for (const c of chunks) { const vx = c.x-f.eye[0], vz = c.z-f.eye[2], d = Math.hypot(vx, f.eye[1], vz);     // near homes, far towers, in front of the camera
       if (d > c.reach * (opts.reach || 1) || (d > 3500 && -(vx*z[0]+vz*z[2]) + f.eye[1]*z[1] < d*.25)) continue;
       gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 32, c.at*32); gl.vertexAttribPointer(3, 4, gl.FLOAT, false, 32, c.at*32+16); gl.drawArraysInstanced(gl.TRIANGLES, 0, 30, c.n); drawn += c.n; }
+    if (shapes.length) { use(P.shp); for (const o of shapes) if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) < 45000) { gl.bindVertexArray(o.vao.a); gl.drawArrays(gl.TRIANGLES, 0, o.n); } }
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const boats = f.boats || [], traffic = f.traffic || [];
     if (boats.length) { use(P.wak); gl.bindVertexArray(wak.a); for (const o of boats) { set(P.wak, { uB: [o.x, o.z, o.heading, o.size] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
@@ -446,15 +462,26 @@ export function createFlightScene(canvas, opts = {}) {
     /* A real place. mid and far: { n, box: [x0, z0, size], height: Float32Array, lake: Uint8Array }; near: [x0, z0, size];
        photos: three images (near, mid, far); runways: [[x0, z0, x1, z1]]; glow: { n, data: Uint8Array } over the mid square. */
     setPlace(p) {
+      for (const c of close) for (const t of [c?.photo, c?.glow]) if (t) gl.deleteTexture(t);
+      close = [];
       if (place) for (const t of [place.mid, place.far, place.glow, ...place.photos]) gl.deleteTexture(t);
       const box = ([x, z, size]) => [x, z, size, size];
       const ground = g => { const d = new Float32Array(g.n*g.n*2); for (let i = 0; i < g.n*g.n; i++) { d[i*2] = g.height[i]; d[i*2+1] = g.lake[i]; } return mkTex(g.n, g.n, f32 ? gl.RG32F : gl.RG16F, gl.RG, gl.FLOAT, d); };
-      const photo = im => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+      photoOf = im => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
         for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
         if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-      place = { runways: p.runways, mid: ground(p.mid), far: ground(p.far), midBox: box(p.mid.box), farBox: box(p.far.box), nearBox: box(p.near), photos: p.photos.map(photo), glow: mkTex(p.glow.n, p.glow.n, gl.R8, gl.RED, gl.UNSIGNED_BYTE, p.glow.data, true) };
+      place = { runways: p.runways, mid: ground(p.mid), far: ground(p.far), midBox: box(p.mid.box), farBox: box(p.far.box), nearBox: box(p.near), photos: p.photos.map(photoOf), glow: mkTex(p.glow.n, p.glow.n, gl.R8, gl.RED, gl.UNSIGNED_BYTE, p.glow.data, true) };
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
+    },
+    setClose(i, { box, photo, glow }) {
+      const c = close[i] ||= {}; if (box) c.box = [box[0], box[1], box[2], box[2]];
+      if (photo) c.photo = photoOf(photo);
+      if (glow) { gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1); c.glow = mkTex(glow.n, glow.n, gl.R8, gl.RED, gl.UNSIGNED_BYTE, glow.data, true); gl.bindTexture(gl.TEXTURE_2D, c.glow); gl.generateMipmap(gl.TEXTURE_2D); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4); }
+    },
+    setShapes(list) {
+      for (const o of shapes) { gl.deleteBuffer(o.vao.b[0]); gl.deleteVertexArray(o.vao.a); }
+      shapes = list.map(d => ({ vao: vao([{ data: d, sizes: [3,3,2,3] }]), n: d.length / 11, x: d[0], z: d[2] }));
     },
     /* Sorted into 2 km squares, homes apart from larger buildings, so that only what can be seen is drawn. */
     setBuildings(d) {

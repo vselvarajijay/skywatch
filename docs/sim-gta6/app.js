@@ -1,11 +1,13 @@
 /* The 3D airport page: recorded flights over real ground, chased by the camera, with Skywatch-1's predictions.
    The model gives positions at 1, 2, 5, 10 and 15 minutes, not a path, so spots are never joined. Each minute brings a
-   new forecast from the aircraft's real position. The error is the distance to the closest point of the path flown.
+   new forecast from the aircraft's real position. Each spot is compared with where the aircraft really was at that
+   same time, marked on the path flown.
    Flights: ../assets/replay (scripts/build_replay.py). Ground: ../assets/scenery (scripts/build_scenery.py). */
 import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
+const STARS = { sea: ['DAL1045', 3600] };                    // where to begin: a flight past the skyline, seconds into the hour
 const NAMES = { golden: 'Golden hour', dusk: 'Dusk', night: 'Night', day: 'Day' };
 const MIN = [1, 2, 5, 10, 15], LEAD = MIN.map((m) => m * 60 - 10);     // seconds after the cutoff of each horizon
 const SPEEDS = [1, 4, 15, 30], FT = 0.3048, NM = 1852, VIOLET = [.75, .5, 2.1];
@@ -48,6 +50,7 @@ async function loadGround(region) {
     image(at + 'near.webp', 2048), image(at + 'mid.webp', 2048), image(at + 'far.webp', 1024), get(at + 'objects.bin', 'arrayBuffer')]);
   const [e, n, side] = info.near;
   const g = { mid, far, near: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], photos: [near, midPhoto, farPhoto] };
+  const closeUp = info.close || [], streets = closeUp.map(({ square: [e, n, side] }) => ({ box: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], sum: new Float32Array(1024 * 1024) }));
   const raw = new Int16Array(bin), lamps = [], glow = new Float32Array(512 * 512);
   g.buildings = new Float32Array(info.buildings * 8);
   for (let i = 0; i < info.buildings; i++) {
@@ -59,8 +62,10 @@ async function loadGround(region) {
     if (kind > 5) return;
     const u = Math.floor((x - mid.box[0]) / mid.box[2] * 512), v = Math.floor((z - mid.box[1]) / mid.box[2] * 512);
     if (u >= 0 && v >= 0 && u < 512 && v < 512) glow[v * 512 + u] += kind < 2 ? 1.5 : 1;
+    for (const s of streets) { const i = Math.floor((x - s.box[0]) / s.box[2] * 1024), j = Math.floor((z - s.box[1]) / s.box[2] * 1024); if (i >= 0 && j >= 0 && i < 1024 && j < 1024) s.sum[j * 1024 + i] += kind < 3 ? 5 : 3.5; }
   };
-  for (let i = 0, o = info.buildings * 6; i < info.lights; i++, o += 3) { const x = raw[o] * 2, z = -raw[o + 1] * 2; lamp(x, Math.max(0, groundAt(g, x, z)) + 9, z, raw[o + 2]); }
+  for (let i = 0, o = info.buildings * 6; i < info.lights; i++, o += 3) { const x = raw[o] * 2, z = -raw[o + 1] * 2; lamp(x, Math.max(0, groundAt(g, x, z)) + (raw[o + 2] > 5 ? 1 : 9), z, raw[o + 2]); }
+  g.shapes = closeUp.length ? solids(new Int16Array(await get(at + 'shapes.bin', 'arrayBuffer')), closeUp, lamps) : [];
   // runway lights: white edges, green where an aircraft arrives, red at the far end
   const done = new Set();
   for (const [x0, y0, x1, y1] of info.runways) {
@@ -74,12 +79,49 @@ async function loadGround(region) {
   }
   g.runways = [...new Map(info.runways.map(([x0, y0, x1, y1]) => [[Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join(), [x0, -y0, x1, -y1]])).values()];
   bridges(g, info.bridges, lamp, region);
+  for (const w of info.wheels || []) wheel(g, w, lamps);
   g.lamps = new Float32Array(lamps);
+  g.close = streets.map((s, i) => ({ box: s.box, path: `${at}detail-${i}.webp`, glow: { n: 1024, data: blur(s.sum, 1024) } }));
   g.glow = { n: 512, data: blur(glow, 512) };
   g.roads = info.roads.map((r) => road(g, r)).filter((r) => r.length > 200);
   g.boats = boats(g);
   g.map = [[farPhoto, far, 512], [midPhoto, mid, 1024]].map(([im, h, size]) => paint(im, h, size));
   return g;
+}
+// VERT: a vertex of a true building shape is position, normal, metres along the wall, metres above ground, color, height, seed.
+// The color is -1 minus RGB 5-5-5, or 1 for none; a seed of 5 or more marks a landmark lit from below.
+function solids(d, squares, lamps) {
+  const out = [], tops = []; let at = 0;
+  for (const { square: [e, n], values } of squares) {
+    const v = [];
+    for (const end = at + values; at < end;) {
+      const [nr, nt, ground, base, eaves, top, color, style] = d.subarray(at, at + 8); at += 8;
+      const rings = [], all = [], look = [color < 0 ? 1 : -1 - color, (top - ground) / 10, style ? 5 : (Math.abs(d[at + 1] * .0137 + d[at + 2] * .0291) % 1) * .99 + .001];
+      for (let r = 0; r < nr; r++) { const c = d[at++], ring = []; for (let i = 0; i < c; i++, at += 2) ring.push([e * 1000 + d[at] / 10, -(n * 1000 + d[at + 1] / 10)]); rings.push(ring); all.push(...ring); }
+      const put = (p, y, nx, ny, nz, u) => v.push(p[0], y / 10, p[1], nx, ny, nz, u, (y - ground) / 10, ...look);
+      for (const ring of rings) for (let i = 0, u = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / L, nz = (b[0] - a[0]) / L;
+        put(a, base, nx, 0, nz, u); put(b, base, nx, 0, nz, u + L); put(b, eaves, nx, 0, nz, u + L); put(a, base, nx, 0, nz, u); put(b, eaves, nx, 0, nz, u + L); put(a, eaves, nx, 0, nz, u); u += L;
+      }
+      const m = [0, 1].map((k) => rings[0].reduce((s, p) => s + p[k], 0) / rings[0].length);
+      if (top > eaves) for (let i = 0; i < rings[0].length; i++) { const a = rings[0][i], b = rings[0][(i + 1) % rings[0].length]; for (const [p, y] of [[a, eaves], [b, eaves], [m, top]]) put(p, y, 0, 1, 0, 0); }
+      else for (let i = 0; i < nt * 3; i++) put(all[d[at + i]], top, 0, 1, 0, 0);
+      at += nt * 3;
+      if (top - ground > 1100) tops.push([m[0], top / 10 + 3, m[1]]);
+      if (base > ground) for (let i = 0; i < nt * 3; i++) put(all[d[at - nt * 3 + i]], base, 0, -1, 0, 0);
+    }
+    out.push(new Float32Array(v));
+  }
+  for (const p of tops) if (!tops.some((q) => q[1] > p[1] && Math.hypot(q[0] - p[0], q[2] - p[2]) < 45)) lamps.push(...p, 12);     // red lights on the tallest
+  return out;
+}
+function wheel(g, [x, y, r, bearing], lamps) {              // an observation wheel: rim, spokes, legs, and colored lights
+  const ux = Math.sin(bearing), uz = -Math.cos(bearing), base = Math.max(1, groundAt(g, x, -y)), hub = base + r + 3, c = [.8, .8, .82];
+  const on = (a, k, o) => [x + ux * Math.cos(a) * k - uz * o, hub + Math.sin(a) * k, -y + uz * Math.cos(a) * k + ux * o];
+  for (const o of [-1.5, 1.5]) {
+    for (let i = 0; i < 42; i++) { const a = i / 42 * Math.PI * 2, b = (i + 1) / 42 * Math.PI * 2; g.cables.push({ a: on(a, r, o), b: on(b, r, o), c }); if (i % 2) { g.cables.push({ a: on(a, 1, o), b: on(a, r, o), c }); for (const k of [.4, .7]) lamps.push(...on(a, r * k, o), 13); } lamps.push(...on(a, r, o), 13); }
+    for (const s of [-1, 1]) g.cables.push({ a: on(0, 0, o), b: [x + ux * s * 11 - uz * o * 3, base, -y + uz * s * 11 + ux * o * 3], c });
+  }
 }
 function blur(a, n) {                                       // street light seen from afar: a soft map of where the lamps are
   let b = new Float32Array(n * n);
@@ -226,7 +268,8 @@ function others() {
 }
 let lastAt = { x: 0, z: 0 };
 
-// The forecast in force now, checked against the path flown: near is that path's closest point, miss the distance in nm.
+// The forecast in force now, checked against the path flown: near is where the aircraft was at the predicted time, miss
+// the distance over the ground in nm.
 function refresh() {
   const t = plane.t; let cut = null;
   for (const c of plane.forecasts.keys()) if (c <= T && T < c + 60) cut = c;
@@ -236,12 +279,8 @@ function refresh() {
   for (let s = from; s < to; s++) actual.push(where(t, s));
   actual.push(where(t, to)); if (actual.length < 2) actual.unshift(where(t, to - 1));
   const predictions = [], add = (list, color) => list.forEach((q, k) => {
-    const x = q.x, z = q.z, ground = Math.max(0, groundAt(G, x, z)), heard = cut + LEAD[k] <= t.end + 1; let miss = Infinity, near = null;
-    if (heard) for (let i = 1; i < actual.length; i++) {
-      const a = actual[i - 1], b = actual[i]; if (b.t < cut) continue;
-      const ux = b.x - a.x, uz = b.z - a.z, f = clamp(((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1), 0, 1), d = Math.hypot(x - a.x - ux * f, z - a.z - uz * f);
-      if (d < miss) { miss = d; near = { x: a.x + ux * f, y: a.y + (b.y - a.y) * f, z: a.z + uz * f }; }
-    }
+    const x = q.x, z = q.z, ground = Math.max(0, groundAt(G, x, z)), heard = cut + LEAD[k] <= t.end + 1;
+    const near = heard ? where(t, cut + LEAD[k]) : null, miss = near ? Math.hypot(x - near.x, z - near.z) : Infinity;
     predictions.push({ label: `${MIN[k]} min`, t: cut + LEAD[k], x, y: Math.max(q.alt, ground + 15), z, ground, near, miss: miss / NM, color });
   });
   if (cut !== null) { const f = plane.forecasts.get(cut); add(f.new); if (compare) add(f.old, VIOLET); }
@@ -249,7 +288,8 @@ function refresh() {
   scene.setFlight({ actual, predictions, scale: t.size });
   $('tags').replaceChildren();
   predictions.slice(0, 5).forEach((p, k) => {              // one label a time, with step 2,000's distance beside it when comparing
-    p.tag = tag('p', p.label, !p.near ? 'not tracked that long' : compare ? `${p.miss.toFixed(1)} nm off, step 2,000: ${predictions[k + 5].miss.toFixed(1)}` : `${p.miss.toFixed(1)} nm off the path`);
+    p.tag = tag('p', p.label, !p.near ? 'not tracked that long' : compare ? `${p.miss.toFixed(1)} nm off, step 2,000: ${predictions[k + 5].miss.toFixed(1)}` : `${p.miss.toFixed(1)} nm off`);
+    if (p.near) { p.mark = document.createElement('div'); p.mark.className = 'm'; p.mark.textContent = MIN[k]; $('tags').append(p.mark); }      // the minute, on the white line
   });
   tip = tag('', '', ''); tip.hidden = true;
   $('made').textContent = cut === null ? '' : ` at 1, 2, 5, 10 and 15 minutes, predicted at ${time12(cut)}`;
@@ -268,7 +308,11 @@ async function airport(region, wanted) {
     if (mine !== loading) return;
     D = d; G = g;
     scene.setPlace(g); g.photos.forEach((p) => p.close()); g.photos = null;
-    scene.setBuildings(g.buildings); g.buildings = null; scene.setLamps(g.lamps); g.lamps = null; scene.setStructures(g.structures);
+    scene.setBuildings(g.buildings); g.buildings = null; scene.setLamps(g.lamps); g.lamps = null; scene.setStructures(g.structures); scene.setShapes(g.shapes); g.shapes = null;
+    g.close.forEach(async (c, i) => {                        // the sharper photographs arrive while the flight is already on
+      scene.setClose(i, { box: c.box, glow: c.glow });
+      try { const im = await image(c.path, 2048); if (mine === loading) scene.setClose(i, { photo: im }); im.close(); } catch (e) { console.warn(e); }
+    });
     const list = $('flight'); list.replaceChildren();
     d.hours.forEach((h, n) => GROUPS.forEach((name) => {
       const some = h.planes.filter((p) => p.group === name); if (!some.length) return;
@@ -277,8 +321,8 @@ async function airport(region, wanted) {
       list.append(o);
     }));
     const all = d.hours.flatMap((h, n) => h.planes.map((p) => [n, p]));
-    const first = all.find(([, p]) => p.name === wanted) || all.find(([, p]) => p.group === 'Arriving' && p.forecasts.size >= 15 && p.t.size >= 1 && p.t.ty) || all[0];
-    choose(first[0], first[1]); say('');
+    const [star, start] = STARS[region] || [], first = all.find(([, p]) => p.name === (wanted || star)) || all.find(([, p]) => p.group === 'Arriving' && p.forecasts.size >= 15 && p.t.size >= 1 && p.t.ty) || all[0];
+    choose(first[0], first[1], first[1].name === star ? start : undefined); say('');
   } catch (e) { if (mine === loading) say('The airport did not load. Check the connection, then reload the page.'); console.error(e); }
 }
 function choose(n, p, at) {
@@ -342,6 +386,13 @@ function labels() {
     if (y + h > foot || y < 0 || put.some((q) => hit(q, x, y, w, h))) { d.hidden = true; continue; }
     put.push([x, y, w, h]); d.style.transform = `translate(${x}px,${y}px)`;
   }
+  const marks = [];
+  for (const p of shown.predictions) {
+    if (!p.mark) continue;
+    const s = scene.project(p.near.x, p.near.y, p.near.z), x = s.x - 10, y = s.y + 10;
+    p.mark.hidden = !s.visible || y + 20 > foot || marks.some((q) => hit(q, x, y, 20, 18)) || put.some((q) => hit(q, x, y, 20, 18)); if (p.mark.hidden) continue;
+    marks.push([x, y, 20, 18]); p.mark.style.transform = `translate(${x}px,${y}px)`;
+  }
   const o = traffic.find((q) => q.t === picked), s = o && scene.project(o.x, o.y, o.z);
   tip.hidden = !s?.visible;
   if (!tip.hidden) { tip.firstChild.textContent = o.t.f || o.t.id.toUpperCase(); tip.lastChild.textContent = `${feet(o.y)} ft`; tip.style.transform = `translate(${Math.min(s.x + 14, cw - tip.offsetWidth - 10)}px,${s.y - 50}px)`; }
@@ -363,7 +414,7 @@ function map(p, dt) {                                       // the way flown is 
   g.fillStyle = '#dff3ff'; for (const o of traffic) { g.beginPath(); g.arc(o.x, o.z, 1.8 * u, 0, 7); g.fill(); }
   for (const o of [...shown.predictions].reverse()) {
     g.strokeStyle = g.fillStyle = o.color ? '#b39dff' : '#ff3db0'; g.lineWidth = 2 * u;
-    if (o.near) { g.beginPath(); g.moveTo(o.near.x, o.near.z); g.lineTo(o.x, o.z); g.stroke(); }
+    if (o.near) { g.beginPath(); g.moveTo(o.near.x, o.near.z); g.lineTo(o.x, o.z); g.stroke(); g.save(); g.fillStyle = '#fff'; g.beginPath(); g.arc(o.near.x, o.near.z, 2.6 * u, 0, 7); g.fill(); g.restore(); }
     g.beginPath(); g.arc(o.x, o.z, (o.color ? 3.4 : 4.4) * u, 0, 7); g.fill(); g.strokeStyle = '#1b1428'; g.lineWidth = 1.5 * u; g.stroke();
   }
   g.translate(p.x, p.z); g.rotate(p.heading); g.scale(u, u); g.fillStyle = '#fff'; g.strokeStyle = '#1b1428'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();

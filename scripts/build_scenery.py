@@ -14,6 +14,10 @@ Everything is in metres east and north of the region's reference point (skywatch
                                   int16 street lights [x / 2, y / 2, class]
   scene.json                      the squares, the counts, runway lights, bridges and main roads
 
+Places in CLOSE also get detail-<n>.webp, a sharper photograph, and shapes.bin, the true shapes of their larger
+buildings: int16 per block [rings, triangles, ground dm, base dm, eaves dm, top dm, color, style], then per ring [points, x, y, ...]
+in 0.1 m from the square's centre, then the roof's triangles as indices into those points. Color is RGB 5-5-5, or -1.
+
 Sources: USGS National Map orthoimagery (public domain), Mapzen terrain tiles on AWS (SRTM, 3DEP and others), and
 Overture Maps buildings, roads and water (OpenStreetMap contributors and others, ODbL). Downloads are kept in --cache.
 """
@@ -29,7 +33,7 @@ from pathlib import Path
 import duckdb
 import numpy as np
 import shapely
-from PIL import Image, ImageDraw
+from PIL import Image, ImageColor, ImageDraw
 from scipy import ndimage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,6 +50,11 @@ PLACES = {
     "hnl": ((21.318387, -157.92567), (3, -1, 26), (0, 6, 80)),
     "bay_area": ((37.619806, -122.374821), (3, 8, 26), (14, -4, 100)),
 }
+# Squares shown in close detail, and what stands out in them (lat, lon): landmarks lit from below at night, and the
+# observation wheel with its radius in metres and the bearing of its pier.
+CLOSE = {"sea": [(-1.9, 17.6, 6.5), (0, 0.2, 6.5)]}
+FLOODLIT = {"sea": [(47.6205, -122.3493), (47.5952, -122.3316), (47.5914, -122.3325), (47.6221, -122.3540)]}
+WHEELS = {"sea": [(47.6061, -122.3425, 26, 235)]}
 # Suspension bridges: the deck's height at mid span and the tops of its towers, metres above the water (lat, lon).
 TOWERS = {
     "Golden Gate Bridge": (67, 227, [(37.8141, -122.4778), (37.8254, -122.4793)]),
@@ -147,6 +156,22 @@ def overture(region: str, ref) -> dict[str, list]:
     return out
 
 
+def extract(region: str, name: str, ref, cols: str, theme: str, kind: str, squares, where: str = "true") -> list:
+    """Rows of an Overture table inside the squares, geometry last and in metres, fetched once."""
+    path = cache / "overture" / f"{region}-{name}.parquet"
+    con = duckdb.connect()
+    con.execute("install httpfs; load httpfs; install spatial; load spatial; set s3_region='us-west-2'; set threads=3")
+    k = M_PER_DEG * math.cos(math.radians(ref[0]))
+    if not path.exists():
+        boxes = " or ".join(f"(bbox.xmin<{ref[1] + (x + s / 2) * 1000 / k} and bbox.xmax>{ref[1] + (x - s / 2) * 1000 / k} and "
+                            f"bbox.ymin<{ref[0] + (y + s / 2) * 1000 / M_PER_DEG} and bbox.ymax>{ref[0] + (y - s / 2) * 1000 / M_PER_DEG})" for x, y, s in squares)
+        con.execute(f"copy (select {cols}, ST_AsWKB(geometry) g from read_parquet('{OVERTURE}/theme={theme}/type={kind}/*') "
+                    f"where ({boxes}) and {where}) to '{path}' (format parquet)")
+    rows = con.execute(f"select * from '{path}'").fetchall()
+    move = lambda c: np.c_[(c[:, 0] - ref[1]) * k, (c[:, 1] - ref[0]) * M_PER_DEG]
+    return [(*r[:-1], shapely.transform(shapely.from_wkb(bytes(r[-1])), move)) for r in rows]
+
+
 def heights(ref, square, n: int, z: int, water: list) -> tuple[np.ndarray, np.ndarray]:
     """Ground height with the water cut below zero, sloping away from its real shore; and the raised lakes."""
     h = mosaic("terrain", ref, square, n, z)[..., 0]
@@ -195,14 +220,85 @@ def save_heights(path: Path, h: np.ndarray, lake: np.ndarray) -> None:
     Image.fromarray(np.stack([v >> 8, v & 255, lake * 255], -1).astype(np.uint8)).save(path, lossless=True, quality=100, method=6)
 
 
-def buildings(rows: list, square, sample) -> np.ndarray:
+def in_square(p, square) -> np.ndarray:
+    return np.abs(p - np.array(square[:2]) * 1000).max(-1) < square[2] * 500
+
+
+def rgb555(color) -> int:
+    try:
+        c = ImageColor.getrgb(color)
+        return (c[0] >> 3) << 10 | (c[1] >> 3) << 5 | c[2] >> 3
+    except (ValueError, AttributeError, TypeError):
+        return -1
+
+
+def shapes(rows: list, region: str, ref, sample) -> tuple[np.ndarray, list, list]:
+    """The larger buildings of the close squares in their true shape, split into the parts that were mapped.
+    Returns the packed blocks, the number of values per square, and the rows that remain to be drawn as boxes."""
+    squares = CLOSE.get(region, [])
+    k = M_PER_DEG * math.cos(math.radians(ref[0]))
+    local = lambda la, lo: shapely.Point((lo - ref[1]) * k, (la - ref[0]) * M_PER_DEG)
+    lit = [local(*q) for q in FLOODLIT.get(region, [])]
+    wheels = [local(*q[:2]) for q in WHEELS.get(region, [])]
+    parts = extract(region, "parts", ref, "height, min_height, num_floors, min_floor, roof_shape, roof_height, facade_color",
+                    "buildings", "building_part", squares) if squares else []
+    tree = shapely.STRtree([p[-1].representative_point() for p in parts])
+    out, counts, rest = [[] for _ in squares], [0] * len(squares), []
+
+    def block(n, g, ground, base, top, eaves, color, style):
+        for p in getattr(g, "geoms", [g]):
+            if p.geom_type != "Polygon" or p.area < 2 or top <= base:
+                continue
+            p = shapely.orient_polygons(p.simplify(0.25))
+            origin = np.array(squares[n][:2]) * 1000
+            rings = [np.round((np.array(q.coords)[:-1] - origin) * 10).astype(int) for q in (p.exterior, *p.interiors)]
+            index = {tuple(c): i for i, c in enumerate(np.concatenate(rings).tolist())}
+            tri = []
+            for t in shapely.constrained_delaunay_triangles(p).geoms:
+                c = np.round((np.array(t.exterior.coords)[:3] - origin) * 10).astype(int).tolist()
+                tri += [index.get(tuple(q), 0) for q in c]
+            v = [len(rings), len(tri) // 3, round(ground * 10), *(round((ground + q) * 10) for q in (base or -6, eaves, top)), color, style]
+            for q in rings:
+                v += [len(q), *q.ravel().tolist()]
+            if max(map(abs, v)) < 32768:
+                out[n].append(v + tri)
+                counts[n] += len(v) + len(tri)
+
+    for row in rows:
+        g, c = row[-1], row[-1].centroid
+        n = next((i for i, q in enumerate(squares) if in_square(np.array([c.x, c.y]), q)), None)
+        high = height_of(row[0], row[1], g.area)
+        if n is None or (high < 11 and g.area < 500):
+            rest.append(row)
+            continue
+        if any(g.distance(w) < 12 and g.area < 900 for w in wheels):
+            continue
+        ground = max(0.0, float(sample(np.array([[c.x, c.y]]))[0]))
+        style = int(any(g.distance(p) < 25 for p in lit))
+        mine = [parts[i] for i in tree.query(g, predicate="contains")]
+        for h, low, floors, first, roof, rise, color, q in mine:
+            top = h or (floors * 3.4 if floors else high)
+            base = low or (first * 3.4 if first else 0)
+            peak = roof in ("pyramidal", "conical", "dome", "onion") and not q.interiors if q.geom_type == "Polygon" else False
+            block(n, q, ground, base, top, max(base, top - (rise or min(top - base, 8))) if peak else top, rgb555(color), style)
+        left = shapely.difference(g, shapely.union_all([p[-1] for p in mine]).buffer(0.5)) if mine else g
+        if not mine or left.area > 0.25 * g.area:
+            block(n, left, ground, 0, min(high, 8) if mine else high, min(high, 8) if mine else high, -1, style)
+    return np.array([x for n in out for v in n for x in v], np.int16), counts, rest
+
+
+def height_of(height, floors, area) -> float:
+    """Metres; where no height is known homes are about 6 m, larger footprints a little more."""
+    h = height or (floors * 3.4 if floors else 0)
+    return h if h > 2 else min(11, max(4.5, 3.6 + math.sqrt(max(area, 1)) * 0.16))
+
+
+def buildings(rows: list, square) -> np.ndarray:
     """Each building as the rectangle that fits it, shrunk to its true area: the tall and the near first."""
     geom = np.array([r[-1] for r in rows], object)
     area = shapely.area(geom)
-    high = np.array([r[0] or (r[1] * 3.4 if r[1] else 0) for r in rows], float)
+    high = np.array([height_of(r[0], r[1], q) for r, q in zip(rows, area)], float)
     c = shapely.get_coordinates(shapely.centroid(geom))
-    # no height known: homes about 6 m, larger footprints a little more
-    high = np.where(high > 2, high, np.clip(3.6 + np.sqrt(np.maximum(area, 1)) * 0.16, 4.5, 11))
     off = np.maximum(np.hypot(c[:, 0] - square[0] * 1000, c[:, 1] - square[1] * 1000), np.hypot(c[:, 0], c[:, 1]) * 0.8)
     keep = np.flatnonzero((area > 45) & (high < 460) & (np.abs(c).max(1) < 32000))
     seen = high[keep] * np.sqrt(area[keep]) / np.maximum(off[keep], 2500)
@@ -224,7 +320,27 @@ def buildings(rows: list, square, sample) -> np.ndarray:
     return np.array(out, np.int16)
 
 
-def street_lights(rows: list, square) -> np.ndarray:
+def close_lights(rows: list, region: str, ref) -> np.ndarray:
+    """In the close squares, a lamp every 38 m on alternating sides of every street, and the taxiways' blue edges (class 6)."""
+    squares, pts = CLOSE.get(region, []), []
+    if not squares:
+        return np.zeros((0, 3), np.int16)
+    taxi = [(6, r[-1]) for r in extract(region, "taxiways", ref, "class", "base", "infrastructure", squares, "class='taxiway'") if r[-1].geom_type == "LineString"]
+    for cls, g in [(list(SPACING).index(r[0]), r[-1]) for r in rows if r[0] in SPACING] + taxi:
+        if not any(in_square(np.array(g.centroid.coords[0]), (*q[:2], q[2] + 2)) for q in squares):
+            continue
+        gap, off = (45, 12) if cls == 6 else (38, [11, 9, 9, 7, 6, 5][cls])
+        for i in range(max(1, round(g.length / gap))):
+            at = min(g.length, (i + 0.5) * gap)
+            p, q = np.array(g.interpolate(at).coords[0]), np.array(g.interpolate(max(0, at - 1)).coords[0])
+            u = (p - q) / (np.hypot(*(p - q)) or 1)
+            if any(in_square(p, s) for s in squares):
+                for side in (-1, 1) if cls == 6 else (1 - 2 * (i % 2),):
+                    pts.append((*(p + np.array([-u[1], u[0]]) * off * side) / 2, cls))
+    return np.round(pts).astype(np.int16)
+
+
+def street_lights(rows: list, square, close) -> np.ndarray:
     pts, cls = [], []
     for i, name in enumerate(SPACING):
         lines = np.array([r[-1] for r in rows if r[0] == name], object)
@@ -233,8 +349,7 @@ def street_lights(rows: list, square) -> np.ndarray:
         which = np.repeat(np.arange(len(lines)), n)
         step = np.concatenate([(np.arange(k) + 0.5) / k for k in n])
         p = shapely.get_coordinates(shapely.line_interpolate_point(lines[which], step, normalized=True))
-        if name in ("motorway", "trunk", "primary"):
-            pass
+        p = p[~np.any([in_square(p, q) for q in close] or [np.zeros(len(p), bool)], 0)]
         pts.append(p)
         cls.append(np.full(len(p), i))
     p, k = np.concatenate(pts), np.concatenate(cls)
@@ -308,13 +423,23 @@ for region in a.region or PLACES:
     for name, square, n, z, q in (("near", near, 4096, 15, 74), ("mid", mid, 4096, 13, 72), ("far", far, 2048, 10, 72)):
         Image.fromarray(np.clip(mosaic("imagery", ref, square, n, z), 0, 255).astype(np.uint8)).save(out / f"{name}.webp", quality=q, method=6)
     print(f"{region}: photographs ({time.time() - began:.0f} s)", flush=True)
-    b = buildings(data["build"], near, sample)
-    s = street_lights(data["roads"], near)
+    close = CLOSE.get(region, [])
+    for i, square in enumerate(close):
+        Image.fromarray(np.clip(mosaic("imagery", ref, square, 4096, 16), 0, 255).astype(np.uint8)).save(out / f"detail-{i}.webp", quality=74, method=6)
+    blocks, counts, rest = shapes(data["build"], region, ref, sample)
+    if close:
+        (out / "shapes.bin").write_bytes(blocks.astype("<i2").tobytes())
+    b = buildings(rest, near)
+    s = np.concatenate([street_lights(data["roads"], near, close), close_lights(data["roads"], region, ref)])
     (out / "objects.bin").write_bytes(b.astype("<i2").tobytes() + s.astype("<i2").tobytes())
     replay = json.loads((ROOT / "docs" / "assets" / "replay" / f"{region}.json").read_text())
     doc = {"region": region, "ref": ref, "near": near, "mid": mid, "far": far, "buildings": len(b), "lights": len(s),
            "runways": [[v * 10 for v in r] for r in replay["runways"]], "bridges": bridges(data["roads"], ref, lambda p: sample(p) < 0),
            "roads": main_roads(data["roads"], near)}
+    if close:
+        k = M_PER_DEG * math.cos(math.radians(ref[0]))
+        doc["close"] = [{"square": q, "values": c} for q, c in zip(close, counts)]
+        doc["wheels"] = [[round((lo - ref[1]) * k), round((la - ref[0]) * M_PER_DEG), r, math.radians(d)] for la, lo, r, d in WHEELS.get(region, [])]
     (out / "scene.json").write_text(json.dumps(doc, separators=(",", ":")))
     print(f"{region}: {len(b)} buildings, {len(s)} lights, {len(doc['bridges'])} bridges, "
           f"{sum(p.stat().st_size for p in out.iterdir()) / 1e6:.1f} MB ({time.time() - began:.0f} s)", flush=True)
