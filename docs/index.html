@@ -272,7 +272,7 @@ footer h3{font-size:15px;color:var(--ink)}
       </div>
       <select class="rp-hour" aria-label="Busy hour"></select>
       <select class="rp-plane" aria-label="Aircraft to follow"></select>
-      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="0" aria-pressed="false">1 min</button><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="true">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
+      <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="0" aria-pressed="false">1 min</button><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="false">10 min</button><button data-hz="4" aria-pressed="true">15 min</button></div>
     </div>
     <p class="rp-held"></p>
     <div class="rp">
@@ -318,7 +318,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">The map follows one aircraft, with its forecast at every time up to the one chosen. Pick another from the list, or choose All aircraft to see the whole airspace. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
+        <p class="rp-small">The map follows one aircraft and keeps its whole forecast in view, at every time up to the one chosen. The mark behind it shows how the oldest forecast to come due turned out. Pick another from the list, or choose All aircraft to see the whole airspace. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>

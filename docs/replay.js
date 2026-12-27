@@ -18,7 +18,7 @@ const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
 let showOthers = false, auto = true, snap = true;              // following: hide the rest, and fit the view by itself
-let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, showOld = false, hz = 3, tolNm = 3;
+let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, showOld = false, hz = 4, tolNm = 3;
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
 let W = 0, Hh = 0, dpr = 1, colors = {};
@@ -106,6 +106,12 @@ function dueIndex(k) {
   let j = -1;
   for (let n = 0; n < hour.cutoffs.length; n++) if (hour.cutoffs[n] + LEAD[k] <= T) j = n;
   return j >= 0 && T - hour.cutoffs[j] - LEAD[k] < 60 ? j : -1;
+}
+
+// the horizon to check on the map: the chosen one, or for the aircraft being followed the longest that has come due
+function dueHorizon() {
+  if (sel >= 0) for (let k = hz; k >= 0; k--) { const j = dueIndex(k); if (j >= 0 && hour.of[j].get(sel)?.err[k]) return k; }
+  return hz;
 }
 
 /* ---------- drawing ---------- */
@@ -206,22 +212,24 @@ function draw() {
   }
 
   // the forecast that has just come due: right or wrong, with a line to where the aircraft was at that time
-  const dj = dueIndex(hz);
+  const marks = [];
+  const dk = dueHorizon(), dj = dueIndex(dk);
   for (const f of dj >= 0 ? hour.forecasts[dj] : []) {
-    const q = f.act[hz], e = f.err[hz];
+    const q = f.act[dk], e = f.err[dk];
     if (!q || !e || hidden(f.i)) continue;
     if (showOld) {                                          // what the first weights had said for the same time
-      const X = sx(f.o[hz][0]), Y = sy(f.o[hz][1]), r = f.i === focus ? 4.2 : 2.7;
+      const X = sx(f.o[dk][0]), Y = sy(f.o[dk][1]), r = f.i === focus ? 4.2 : 2.7;
       ctx.globalAlpha = dim(f.i); ctx.strokeStyle = colors.old; ctx.lineWidth = f.i === focus ? 1.6 : 0.9;
-      if (f.i === focus) { ctx.setLineDash([3, 3]); line([f.o[hz], q]); ctx.stroke(); ctx.setLineDash([]); }
+      if (f.i === focus) { ctx.setLineDash([3, 3]); line([f.o[dk], q]); ctx.stroke(); ctx.setLineDash([]); }
       ctx.strokeRect(X - r, Y - r, 2 * r, 2 * r);
     }
-    const hit = e[0] <= tolKm(), big = f.i === focus, X = sx(f.p[hz][0]), Y = sy(f.p[hz][1]);
+    const hit = e[0] <= tolKm(), big = f.i === focus, X = sx(f.p[dk][0]), Y = sy(f.p[dk][1]);
     ctx.globalAlpha = dim(f.i); ctx.strokeStyle = ctx.fillStyle = hit ? colors.good : colors.miss;
     ctx.lineWidth = big ? 1.6 : 1.1; ctx.setLineDash([3, 3]);
-    line([f.p[hz], q]); ctx.stroke(); ctx.setLineDash([]);
+    line([f.p[dk], q]); ctx.stroke(); ctx.setLineDash([]);
     if (hit) spot(X, Y, big ? 4.5 : 3.4);
     else { const r = big ? 5 : 3.6; ctx.lineWidth = big ? 2.4 : 2; ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke(); }
+    if (big) marks.push([X + 9, Y + 4, `${MIN[dk]} min ago`, hit ? colors.good : colors.miss]);
   }
 
   // the newest forecast: a spot at the chosen horizon, and at the nearer ones too for the aircraft in focus
@@ -229,8 +237,8 @@ function draw() {
     const big = f.i === focus;
     if (big && hz >= 3) {                                   // the 10-minute spread
       ctx.strokeStyle = ctx.fillStyle = colors.hotink;
-      ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(sx(f.p[3][0]), sy(f.p[3][1]), f.r * km2px(), 0, 7); ctx.fill();
-      ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke();
+      ctx.globalAlpha = 0.06; ctx.beginPath(); ctx.arc(sx(f.p[3][0]), sy(f.p[3][1]), f.r * km2px(), 0, 7); ctx.fill();
+      ctx.globalAlpha = 0.35; ctx.lineWidth = 1; ctx.stroke();
     }
     for (let k = big ? 0 : hz; k <= hz; k++) {
       ctx.globalAlpha = dim(f.i);
@@ -252,6 +260,11 @@ function draw() {
   }
   // times beside the spots of the aircraft in focus, leaving out any that would overlap
   const f = byTrack.get(focus), used = [];
+  ctx.font = '600 11.5px "JetBrains Mono", monospace'; ctx.lineJoin = 'round';
+  for (const [X, Y, text, color] of marks) {
+    ctx.globalAlpha = 1; ctx.strokeStyle = colors.bg; ctx.lineWidth = 3.5; ctx.strokeText(text, X, Y);
+    ctx.fillStyle = color; ctx.fillText(text, X, Y); used.push([X, Y]);
+  }
   if (f) for (const [pts, color] of showOld ? [[f.p, colors.hotink], [f.o, colors.old]] : [[f.p, colors.hotink]]) for (let k = hz; k >= 0; k--) {
     const X = sx(pts[k][0]) + 9, Y = sy(pts[k][1]) + 4;
     if (used.some(([x, y]) => Math.abs(x - X) < 48 && Math.abs(y - Y) < 13)) continue;
@@ -267,20 +280,23 @@ function draw() {
 // Fit the view to the aircraft being followed, its forecast, and where it really goes; ease there unless told to snap.
 function follow(dt) {
   if (sel < 0 || !auto) return;
-  const j = cutoffIndex(), f = j >= 0 ? hour.of[j].get(sel) : null, dj = dueIndex(hz), due = dj >= 0 ? hour.of[dj].get(sel) : null;
+  const j = cutoffIndex(), f = j >= 0 ? hour.of[j].get(sel) : null, dk = dueHorizon(), dj = dueIndex(dk), due = dj >= 0 ? hour.of[dj].get(sel) : null;
   const tr = hour.tracks[sel], pts = [at(tr, T)];
   if (f) {
     pts.push(...f.p.slice(0, hz + 1)); if (showOld) pts.push(...f.o.slice(0, hz + 1));
     for (let s = T; s <= hour.cutoffs[j] + LEAD[hz]; s += 60) pts.push(at(tr, s));
   }
-  if (due?.act[hz]) { pts.push(due.p[hz], due.act[hz]); if (showOld) pts.push(due.o[hz]); }
+  if (due?.act[dk]) { pts.push(due.p[dk], due.act[dk]); if (showOld) pts.push(due.o[dk]); }
   const q = pts.filter(Boolean);
   if (!q.length) return;
   const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]), side = Math.min(W, Hh) || 1;
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  const to = Math.min(90, Math.max(6, 0.82 * Math.max((x1 - x0) * side / (W || 1), (y1 - y0) * side / (Hh || 1))));
+  // keep clear of the clock above, the legend below, and the zoom buttons and labels on the right
+  const small = W < 600, top = small ? 66 : 92, foot = small ? 84 : 48, right = small ? 112 : 118, left = 24;
+  const km = Math.max((x1 - x0) / (W - left - right), (y1 - y0) / (Hh - top - foot), 8 / side), to = Math.min(110, km * side / 2);
+  const X = (x0 + x1) / 2 + (right - left) / 2 * km, Y = (y0 + y1) / 2 + (top - foot) / 2 * km;
   const w = snap || reduce ? 1 : 1 - Math.exp(-2.5 * dt); snap = false;
-  cx += ((x0 + x1) / 2 - cx) * w; cy += ((y0 + y1) / 2 - cy) * w; half += (to - half) * w;
+  cx += (X - cx) * w; cy += (Y - cy) * w; half += (to - half) * w;
 }
 // Follow aircraft i, or show all of them with -1. The clock moves only if it is not being forecast now.
 function choose(i) {
