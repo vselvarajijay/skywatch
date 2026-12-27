@@ -201,7 +201,7 @@ select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-toggles label{display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}
 .rp-toggles input{accent-color:var(--hot);width:17px;height:17px}
 .rp-card table{font-size:13.5px;margin:6px 0 8px}.rp-card th,.rp-card td{padding:5px 4px}
-.rp-card td{white-space:nowrap}.rp-card td.hot{color:var(--hotink);font-weight:600}
+.rp-card.picked{order:-1}.rp-plane{max-width:min(320px,100%)}.rp-card td{white-space:nowrap}.rp-card td.hot{color:var(--hotink);font-weight:600}
 .lede b.g,.rp-legend .g{color:var(--good)}.lede b.m,.rp-legend .m{color:var(--miss)}
 .rp-legend .h{color:var(--hotink)}.rp-legend .o{color:var(--old)}.rp-legend b.lg{font-size:13px;line-height:1}
 .st{font-weight:600}.st.hit{color:var(--good)}.st.miss{color:var(--miss)}
@@ -261,8 +261,8 @@ footer h3{font-size:15px;color:var(--ink)}
 <section id="replay"><div class="wrap">
   <div class="sec-head">
     <span class="kicker">Replay · held-out airports</span>
-    <h2>Watch it forecast a busy hour</h2>
-    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Each pink spot is where the model expects an aircraft to be</b> at the time you choose. It forecasts positions, not the path between them. Every minute it forecasts again from the aircraft&rsquo;s real position and recent track. When a forecast comes due it is marked <b class="g">teal if it was within tolerance</b> or <b class="m">amber if it was not</b>, with a dotted line to where the aircraft really was. Near minutes are mostly right; the error grows the further ahead it looks. These are the current weights, from training step 16,000. Tick <b>Compare with step 2,000</b> to draw what the first public weights said at the same moment.</p>
+    <h2>Follow a flight and its forecasts</h2>
+    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Each pink spot is where the model expects an aircraft to be</b> at the time you choose. It forecasts positions, not the path between them. Every minute it forecasts again from the aircraft&rsquo;s real position and recent track. When a forecast comes due it is marked <b class="g">teal if it was within tolerance</b> or <b class="m">amber if it was not</b>, with a dotted line to where the aircraft really was. Near minutes are mostly right; the error grows the further ahead it looks. These are the current weights, from training step 16,000. Tick <b>Compare with step 2,000</b> to see what the first public weights said about the same aircraft at the same moment.</p>
     <p><a href="sim/">Open Skywatch Sim</a> to follow one flight from above, from the cockpit and from behind.</p>
   </div>
   <div id="replay-app">
@@ -271,6 +271,7 @@ footer h3{font-size:15px;color:var(--ink)}
         <button data-region="sea" aria-pressed="true">Seattle</button><button data-region="bos" aria-pressed="false">Boston</button><button data-region="hnl" aria-pressed="false">Honolulu</button><button data-region="bay_area" aria-pressed="false">San Francisco</button>
       </div>
       <select class="rp-hour" aria-label="Busy hour"></select>
+      <select class="rp-plane" aria-label="Aircraft to follow"></select>
       <div class="seg rp-hz" role="group" aria-label="Forecast ahead"><span>Forecast ahead</span><button data-hz="0" aria-pressed="false">1 min</button><button data-hz="2" aria-pressed="false">5 min</button><button data-hz="3" aria-pressed="true">10 min</button><button data-hz="4" aria-pressed="false">15 min</button></div>
     </div>
     <p class="rp-held"></p>
@@ -292,7 +293,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <span class="rp-t rp-t1"></span>
           <select class="rp-speed" aria-label="Playback speed"><option value="1">1×</option><option value="15">15×</option><option value="30" selected>30×</option><option value="60">60×</option><option value="120">120×</option></select>
         </div>
-        <p class="rp-keys">Drag to move the map, scroll or pinch to zoom. Keys: space plays or pauses, ← → step a minute (with shift, 5), + − zoom, 0 resets the view.</p>
+        <p class="rp-keys">The map zooms to the aircraft by itself. Drag or scroll to take over; 0 hands it back. Keys: space plays or pauses, ← → step a minute (with shift, 5), + − zoom.</p>
       </div>
       <div class="rp-side">
         <div class="card">
@@ -305,18 +306,19 @@ footer h3{font-size:15px;color:var(--ink)}
         <div class="card">
           <dl class="rp-kv">
             <dt>Airborne now</dt><dd data-v="air">–</dd>
-            <dt>Forecasts in view</dt><dd data-v="fc">–</dd>
+            <dt>Aircraft forecast now</dt><dd data-v="fc">–</dd>
             <dt>Issued at</dt><dd data-v="issued">–</dd>
             <dt>Next forecast</dt><dd data-v="next">–</dd>
           </dl>
         </div>
         <div class="card rp-toggles">
+          <label><input type="checkbox" data-t="others"> Show other aircraft</label>
           <label><input type="checkbox" data-t="actual" checked> Actual path</label>
           <label><input type="checkbox" data-t="old"> Compare with step 2,000</label>
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">Select an aircraft to see its forecast at every time up to the one chosen. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
+        <p class="rp-small">The map follows one aircraft, with its forecast at every time up to the one chosen. Pick another from the list, or choose All aircraft to see the whole airspace. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>

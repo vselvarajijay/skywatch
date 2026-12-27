@@ -17,6 +17,7 @@ const cache = {};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
+let showOthers = false, auto = true, snap = true;              // following: hide the rest, and fit the view by itself
 let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, showOld = false, hz = 3, tolNm = 3;
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
@@ -61,11 +62,28 @@ function prepare(d, old) {
       });
     });
     h.of = h.forecasts.map((row) => new Map(row.map((f) => [f.i, f])));
+    h.planes = planes(d, h);
     h.scores.sort((a, b) => a.t - b.t);
     h.end = h.cutoffs[0] + 3600;
   });
   return d;
 }
+// the aircraft worth following: forecast for ten minutes or more, sorted by when they appear
+function planes(d, h) {
+  const seen = new Map();
+  h.forecasts.forEach((row, j) => row.forEach((f) => { const p = seen.get(f.i); if (p) { p.to = h.cutoffs[j]; p.n++; } else seen.set(f.i, {i: f.i, from: h.cutoffs[j], to: h.cutoffs[j], n: 1}); }));
+  const fields = d.airports || [{x: 0, y: 0}];
+  const landed = (tr, k) => tr.g[k] || (tr.a[k] < 20 && fields.some((p) => Math.hypot(tr.x[k] - p.x, tr.y[k] - p.y) < 1000));   // on the ground, or below 2,000 ft within 10 km
+  return [...seen.values()].filter((p) => p.n >= 10).map((p) => {
+    const tr = h.tracks[p.i], up = landed(tr, 0), down = landed(tr, tr.t.length - 1);
+    const airline = /^[A-Z]{3}\d/.test(tr.f || '');
+    return {...p, group: !airline ? 'Small and private aircraft' : down && !up ? 'Airline flights, arriving' : up && !down ? 'Airline flights, departing' : 'Airline flights, other'};
+  }).sort((a, b) => a.from - b.from);
+}
+const GROUPS = ['Airline flights, arriving', 'Airline flights, departing', 'Airline flights, other', 'Small and private aircraft'];
+const nameOf = (tr) => tr.f || tr.id.toUpperCase();
+const hidden = (i) => sel >= 0 && !showOthers && i !== sel;    // following one aircraft masks the rest
+
 const toPts = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 100, a[i + 1] / 100]); return o; };
 
 function at(tr, s) {                                  // [x km, y km, alt ft, on ground] at s seconds, or null
@@ -98,6 +116,7 @@ const sy = (y) => Hh / 2 - (y - cy) * km2px();
 const ux = (X) => cx + (X - W / 2) / km2px();
 const uy = (Y) => cy - (Y - Hh / 2) / km2px();
 function zoomAt(f, X = W / 2, Y = Hh / 2) {             // zoom by f, keeping the point under (X, Y) still
+  auto = false;                                             // the reader has taken over the view
   const x = ux(X), y = uy(Y);
   half = Math.min(90, Math.max(6, half / f));
   cx = x - (X - W / 2) / km2px(); cy = y + (Y - Hh / 2) / km2px();
@@ -159,16 +178,17 @@ function draw() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   drawBase();
   const j = cutoffIndex(), c = j >= 0 ? hour.cutoffs[j] : null;
-  const fc = j >= 0 ? hour.forecasts[j] : [];
+  const all = j >= 0 ? hour.forecasts[j] : [], fc = all.filter((f) => !hidden(f.i));
   const focus = sel >= 0 ? sel : hover;
   const dim = (i) => (focus >= 0 && i !== focus ? 0.22 : 1);
   const byTrack = new Map(fc.map((f) => [f.i, f]));
 
-  // trails: the last three minutes of every aircraft
+  // trails: the last three minutes of every aircraft, and fifteen of the one being followed
   ctx.lineWidth = 1.2; ctx.strokeStyle = colors.soft;
   for (let i = 0; i < hour.tracks.length; i++) {
+    if (hidden(i)) continue;
     const tr = hour.tracks[i], pts = [];
-    for (let s = T - TRAIL_S; s <= T; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); }
+    for (let s = T - (i === sel ? 900 : TRAIL_S); s <= T; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); }
     const q = at(tr, T); if (q) pts.push(q);
     if (pts.length < 2 || q?.[3]) continue;
     ctx.globalAlpha = 0.45 * dim(i); line(pts); ctx.stroke();
@@ -187,7 +207,13 @@ function draw() {
   const dj = dueIndex(hz);
   for (const f of dj >= 0 ? hour.forecasts[dj] : []) {
     const q = f.act[hz], e = f.err[hz];
-    if (!q || !e) continue;
+    if (!q || !e || hidden(f.i)) continue;
+    if (showOld) {                                          // what the first weights had said for the same time
+      const X = sx(f.o[hz][0]), Y = sy(f.o[hz][1]), r = f.i === focus ? 4.2 : 2.7;
+      ctx.globalAlpha = dim(f.i); ctx.strokeStyle = colors.old; ctx.lineWidth = f.i === focus ? 1.6 : 0.9;
+      if (f.i === focus) { ctx.setLineDash([3, 3]); line([f.o[hz], q]); ctx.stroke(); ctx.setLineDash([]); }
+      ctx.strokeRect(X - r, Y - r, 2 * r, 2 * r);
+    }
     const hit = e[0] <= tolKm(), big = f.i === focus, X = sx(f.p[hz][0]), Y = sy(f.p[hz][1]);
     ctx.globalAlpha = dim(f.i); ctx.strokeStyle = ctx.fillStyle = hit ? colors.good : colors.miss;
     ctx.lineWidth = big ? 1.6 : 1.1; ctx.setLineDash([3, 3]);
@@ -215,7 +241,7 @@ function draw() {
   // aircraft
   for (let i = 0; i < hour.tracks.length; i++) {
     const tr = hour.tracks[i], q = at(tr, T);
-    if (!q) continue;
+    if (!q || hidden(i)) continue;
     const prev = at(tr, T - tr.step), next = at(tr, T + tr.step);
     const hd = prev ? Math.atan2(q[0] - prev[0], q[1] - prev[1]) : next ? Math.atan2(next[0] - q[0], next[1] - q[1]) : 0;
     ctx.globalAlpha = dim(i) * (q[3] ? 0.5 : 1);
@@ -224,16 +250,54 @@ function draw() {
   }
   // times beside the spots of the aircraft in focus, leaving out any that would overlap
   const f = byTrack.get(focus), used = [];
-  if (f) for (let k = hz; k >= 0; k--) {
-    const X = sx(f.p[k][0]) + 9, Y = sy(f.p[k][1]) + 4;
+  if (f) for (const [pts, color] of showOld ? [[f.p, colors.hotink], [f.o, colors.old]] : [[f.p, colors.hotink]]) for (let k = hz; k >= 0; k--) {
+    const X = sx(pts[k][0]) + 9, Y = sy(pts[k][1]) + 4;
     if (used.some(([x, y]) => Math.abs(x - X) < 48 && Math.abs(y - Y) < 13)) continue;
     used.push([X, Y]);
     ctx.globalAlpha = 1; ctx.font = '600 11.5px "JetBrains Mono", monospace'; ctx.lineJoin = 'round';
     ctx.strokeStyle = colors.bg; ctx.lineWidth = 3.5; ctx.strokeText(`${MIN[k]} min`, X, Y);
-    ctx.fillStyle = colors.hotink; ctx.fillText(`${MIN[k]} min`, X, Y);
+    ctx.fillStyle = color; ctx.fillText(`${MIN[k]} min`, X, Y);
   }
   ctx.globalAlpha = 1;
-  hud(j, c, fc);
+  hud(j, c, all);
+}
+
+// Fit the view to the aircraft being followed, its forecast, and where it really goes; ease there unless told to snap.
+function follow(dt) {
+  if (sel < 0 || !auto) return;
+  const j = cutoffIndex(), f = j >= 0 ? hour.of[j].get(sel) : null, dj = dueIndex(hz), due = dj >= 0 ? hour.of[dj].get(sel) : null;
+  const tr = hour.tracks[sel], pts = [at(tr, T)];
+  if (f) {
+    pts.push(...f.p.slice(0, hz + 1)); if (showOld) pts.push(...f.o.slice(0, hz + 1));
+    for (let s = T; s <= hour.cutoffs[j] + LEAD[hz]; s += 60) pts.push(at(tr, s));
+  }
+  if (due?.act[hz]) { pts.push(due.p[hz], due.act[hz]); if (showOld) pts.push(due.o[hz]); }
+  const q = pts.filter(Boolean);
+  if (!q.length) return;
+  const xs = q.map((p) => p[0]), ys = q.map((p) => p[1]), side = Math.min(W, Hh) || 1;
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const to = Math.min(90, Math.max(6, 0.82 * Math.max((x1 - x0) * side / (W || 1), (y1 - y0) * side / (Hh || 1))));
+  const w = snap || reduce ? 1 : 1 - Math.exp(-2.5 * dt); snap = false;
+  cx += ((x0 + x1) / 2 - cx) * w; cy += ((y0 + y1) / 2 - cy) * w; half += (to - half) * w;
+}
+// Follow aircraft i, or show all of them with -1. The clock moves only if it is not being forecast now.
+function choose(i) {
+  const p = hour.planes.find((q) => q.i === i);
+  if (i >= 0 && p && (T < p.from || T > p.to)) T = p.from;
+  if (i < 0 && sel >= 0) { cx = cy = 0; half = 40; }
+  sel = i; hover = -1; auto = snap = true; lastHud = ''; tip.hidden = true;
+  const s = $('.rp-plane');
+  if (i >= 0 && !p && !s.querySelector(`option[value="${i}"]`)) s.append(new Option(nameOf(hour.tracks[i]), i));
+  s.value = i;
+  $('[data-t=others]').disabled = i < 0;
+  follow(0); draw();
+}
+// after the aircraft being followed has landed or left, go on to the next one like it
+function next() {
+  const p = hour.planes.find((q) => q.i === sel);
+  if (!p || T < p.to + 60) return;
+  const same = hour.planes.filter((q) => q.group === p.group);
+  choose((same.find((q) => q.from > p.from && q.to > T + 300) || same[0]).i);
 }
 function spot(X, Y, r) {                                    // a filled dot in the current colour, edged in the background's
   ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill();
@@ -248,7 +312,7 @@ let lastHud = '';
 function hud(j, c, fc) {
   const airborne = hour.tracks.reduce((n, tr) => { const q = at(tr, T); return n + (q && !q[3] ? 1 : 0); }, 0);
   const nj = j + 1, next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
-  const key = [Math.floor(T), j, sel, hover, hz, tolNm, showOld].join();
+  const key = [Math.floor(T), j, sel, hover, hz, tolNm, showOld, showOthers].join();
   if (key === lastHud) return; lastHud = key;
   $('.rp-clock').textContent = fmtClock(T, 's');
   $('.rp-date').textContent = new Intl.DateTimeFormat('en-US', {timeZone: (D.timezone || ZONES[D.region]), weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'}).format(new Date((hour.start + T) * 1000));
@@ -280,10 +344,12 @@ function accuracy() {
 
 function card(fc, c) {
   const el = $('.rp-card'), i = sel >= 0 ? sel : hover;
+  el.classList.toggle('picked', sel >= 0);
   if (i < 0) { el.hidden = true; return; }
   const tr = hour.tracks[i], q = at(tr, T), f = fc.find((x) => x.i === i);
   el.hidden = false;
-  let h = `<div class="rp-card-h"><b class="mono">${tr.id.toUpperCase()}</b><span>${q ? (q[3] ? 'on the ground' : `${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
+  if (tr.ty && q && !q[3]) q.type = `${tr.ty} · `;
+  let h = `<div class="rp-card-h"><b class="mono">${nameOf(tr)}</b><span>${q ? (q[3] ? 'on the ground' : `${q.type || ''}${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
   if (f) {
     h += '<table><tr><th>ahead</th><th>miss</th><th class="n">2,000</th><th class="n">straight</th></tr>';
     MIN.slice(0, hz + 1).forEach((mm, k) => {
@@ -301,9 +367,10 @@ function frame(now) {
   const dt = last ? Math.min(0.1, (now - last) / 1000) : 0; last = now;
   if (playing && visible && hour) {
     T += dt * speed;
-    if (T > hour.end) T = hour.cutoffs[0];
+    if (T > hour.end) { T = hour.cutoffs[0]; snap = true; }
+    if (sel >= 0) next();
   }
-  if (visible) draw();
+  if (visible && hour) { follow(dt); draw(); }
   requestAnimationFrame(frame);
 }
 
@@ -324,9 +391,17 @@ async function pick(region, h = 0) {
     ? '<b>Held out by date.</b> The Bay Area was one of the training regions, but training skipped these days: the test month, 14 Nov to 13 Dec 2026.'
     : '<b>Held out by airspace.</b> The model never trained on any traffic inside this airport\'s circle.';
   $('.rp-t0').textContent = fmtClockAt(hour, hour.cutoffs[0]); $('.rp-t1').textContent = fmtClockAt(hour, hour.end);
+  const list = $('.rp-plane');
+  list.replaceChildren(new Option('All aircraft', -1), ...GROUPS.map((g) => {
+    const o = document.createElement('optgroup'); o.label = g;
+    o.append(...hour.planes.filter((p) => p.group === g).map((p) => new Option([nameOf(hour.tracks[p.i]), hour.tracks[p.i].ty, fmtClockAt(hour, p.from)].filter(Boolean).join(' · '), p.i)));
+    return o;
+  }).filter((o) => o.children.length));
   cx = cy = 0; half = 40;
   root.classList.remove('loading');
-  draw();
+  // start on the first airliner to arrive that is forecast for at least fifteen minutes
+  const airliner = (p) => /^(A[123]|B[37]|BCS|CRJ|E[127])/.test(hour.tracks[p.i].ty);
+  choose((hour.planes.find((p) => p.group === GROUPS[0] && p.n >= 15 && airliner(p)) || hour.planes[0] || {i: -1}).i);
 }
 const fmtClockAt = (x, s) => new Intl.DateTimeFormat('en-US', {timeZone: (D.timezone || ZONES[D.region]), hour: 'numeric', minute: '2-digit'}).format(new Date((x.start + s) * 1000)).replace(' AM', ' am').replace(' PM', ' pm');
 
@@ -338,11 +413,13 @@ function setPlaying(p) {
 }
 
 root.querySelectorAll('[data-region]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.region)));
+$('.rp-plane').addEventListener('change', (e) => choose(+e.target.value));
 $('.rp-hour').addEventListener('change', (e) => pick(D.region, +e.target.value));
 $('.rp-play').addEventListener('click', () => setPlaying(!playing));
 $('.rp-speed').addEventListener('change', (e) => { speed = +e.target.value; });
-$('.rp-scrub').addEventListener('input', (e) => { T = +e.target.value; draw(); });
-const seek = (ds) => { T = Math.max(hour.cutoffs[0], Math.min(hour.end, T + ds)); lastHud = ''; draw(); };
+$('.rp-scrub').addEventListener('input', (e) => { T = +e.target.value; snap = true; follow(0); draw(); });
+const home = () => { auto = snap = true; if (sel < 0) { cx = cy = 0; half = 40; } follow(0); draw(); };
+const seek = (ds) => { T = Math.max(hour.cutoffs[0], Math.min(hour.end, T + ds)); lastHud = ''; follow(0); draw(); };
 $('[data-seek=back]').addEventListener('click', () => seek(-60));
 $('[data-seek=fwd]').addEventListener('click', () => seek(60));
 root.addEventListener('keydown', (e) => {
@@ -350,12 +427,13 @@ root.addEventListener('keydown', (e) => {
   const k = e.key, pan = half * 0.15;
   const act = {' ': () => setPlaying(!playing), k: () => setPlaying(!playing),
     ArrowLeft: () => seek(e.shiftKey ? -300 : -60), ArrowRight: () => seek(e.shiftKey ? 300 : 60),
-    ArrowUp: () => { cy += pan; draw(); }, ArrowDown: () => { cy -= pan; draw(); },
-    '+': () => zoomAt(1.4), '=': () => zoomAt(1.4), '-': () => zoomAt(1 / 1.4), '0': () => { cx = cy = 0; half = 40; draw(); }}[k];
+    ArrowUp: () => { auto = false; cy += pan; draw(); }, ArrowDown: () => { auto = false; cy -= pan; draw(); },
+    '+': () => zoomAt(1.4), '=': () => zoomAt(1.4), '-': () => zoomAt(1 / 1.4), '0': home}[k];
   if (!act || (k === ' ' && e.target.matches('button'))) return;
   if (e.target.matches('input[type=range]') && k.startsWith('Arrow') && !k.endsWith('Up') && !k.endsWith('Down')) return;
   e.preventDefault(); act();
 });
+$('[data-t=others]').addEventListener('change', (e) => { showOthers = e.target.checked; draw(); });
 $('[data-t=actual]').addEventListener('change', (e) => { showActual = e.target.checked; draw(); });
 $('[data-t=old]').addEventListener('change', (e) => { showOld = e.target.checked; $('.rp-legend .old').hidden = !showOld; draw(); });
 $('[data-t=straight]').addEventListener('change', (e) => { showStraight = e.target.checked; draw(); });
@@ -371,7 +449,7 @@ root.querySelectorAll('[data-tol]').forEach((b) => b.addEventListener('click', (
 }));
 $('[data-z=in]').addEventListener('click', () => zoomAt(1.4));
 $('[data-z=out]').addEventListener('click', () => zoomAt(1 / 1.4));
-$('[data-z=home]').addEventListener('click', () => { cx = cy = 0; half = 40; draw(); });
+$('[data-z=home]').addEventListener('click', home);
 
 // pan with a drag, zoom with the wheel, a pinch or a double-click
 const pointers = new Map();
@@ -392,7 +470,7 @@ canvas.addEventListener('dblclick', (e) => { const [X, Y] = local(e); zoomAt(1.6
 function nearest(e) {
   const r = canvas.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
   let best = -1, bd = 14;
-  hour.tracks.forEach((tr, i) => { const q = at(tr, T); if (!q || q[3]) return; const d = Math.hypot(sx(q[0]) - mx, sy(q[1]) - my); if (d < bd) { bd = d; best = i; } });
+  hour.tracks.forEach((tr, i) => { const q = at(tr, T); if (!q || q[3] || hidden(i)) return; const d = Math.hypot(sx(q[0]) - mx, sy(q[1]) - my); if (d < bd) { bd = d; best = i; } });
   return [best, mx, my];
 }
 canvas.addEventListener('pointermove', (e) => {
@@ -405,7 +483,7 @@ canvas.addEventListener('pointermove', (e) => {
   if (drag) {
     const [X, Y] = local(e), dx = X - drag.p[0], dy = Y - drag.p[1];
     if (moved || Math.hypot(dx, dy) > 4) {
-      moved = true; canvas.classList.add('grab'); tip.hidden = true;
+      moved = true; auto = false; canvas.classList.add('grab'); tip.hidden = true;
       cx = drag.cx - dx / km2px(); cy = drag.cy + dy / km2px(); draw(); return;
     }
   }
@@ -413,13 +491,13 @@ canvas.addEventListener('pointermove', (e) => {
   hover = i; canvas.style.cursor = i >= 0 ? 'pointer' : '';
   if (i >= 0) {
     const q = at(hour.tracks[i], T);
-    tip.hidden = false; tip.textContent = `${hour.tracks[i].id.toUpperCase()} · ${Math.round(q[2] / 100) * 100} ft`;
+    tip.hidden = false; tip.textContent = `${nameOf(hour.tracks[i])} · ${Math.round(q[2] / 100) * 100} ft`;
     tip.style.left = `${mx + 14}px`; tip.style.top = `${my - 10}px`;
   } else tip.hidden = true;
   if (!playing) draw();
 });
 canvas.addEventListener('pointerleave', () => { hover = -1; tip.hidden = true; if (!playing) draw(); });
-canvas.addEventListener('click', (e) => { if (!hour || moved) return; const [i] = nearest(e); sel = i === sel ? -1 : i; lastHud = ''; draw(); });
+canvas.addEventListener('click', (e) => { if (!hour || moved) return; const [i] = nearest(e); if (i >= 0 && i !== sel) choose(i); });
 
 new ResizeObserver(resize).observe(canvas);
 new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(root);

@@ -15150,19 +15150,13 @@ if(simMode){
       if((labelled.indexOf(id)>2 && k<700) || p.x<10 || p.y<10 || p.x>width-30 || p.y>height-10)continue;
       label(c,id,p.x+8,p.y-9,labelled.indexOf(id)<3?INK:SOFT);
     }
-    // Everyone else, with each one's predicted position at the chosen horizon.
+    // Everyone else, without their forecasts: only the chosen flight's are drawn.
     mapHits=[];
     const others=[...regional.values()].filter(p=>p.segment.id!==fix.segment.id && !p.segment.kind && p.status!=='lastSeen');
     c.lineJoin=c.lineCap='round';
     for(const p of others){
       const q=xy(p.lon,p.lat);
       if(q.x<-20 || q.y<-20 || q.x>width+20 || q.y>height+20)continue;
-      const row=forecastAt(p.segment.id,time);
-      const said=row?.points[horizons.indexOf(minutes)+1];
-      if(said && said.at>time){
-        const o=xy(said.lon,said.lat);
-        c.globalAlpha=.5;c.beginPath();c.arc(o.x,o.y,2.4,0,7);c.fillStyle=PINK;c.fill();c.globalAlpha=1;
-      }
       glyph(c,q,p.bearing,4.6,SOFT);
       mapHits.push({id:p.segment.id,...q});
     }

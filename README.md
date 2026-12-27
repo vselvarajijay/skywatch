@@ -174,7 +174,7 @@ available as `hub.download_model(revision="step-2000")`. The same minute of Hono
 
 The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the two busiest hours of the test
 month at each held-out airport, and at San Francisco (a training region, on test-month days), with a forecast every minute for every airborne aircraft, each marked right or wrong as it
-comes due; `scripts/build_replay.py` runs the model and writes that data.
+comes due. It follows one flight at a time, or shows them all; `scripts/build_replay.py` runs the model and writes that data.
 [Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/) follows one flight at a time from above, from the
 cockpit and from behind, with the path it flew and the positions the model predicted. Both can draw the step 2,000 forecasts for comparison.
 

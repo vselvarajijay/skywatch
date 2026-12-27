@@ -22,7 +22,7 @@ For each region it picks the busiest hours of the test month (the most aircraft 
 runs Skywatch-1 at every 5-minute cutoff of each hour. A file holds, per hour:
 
   tracks     every aircraft's reported path at 20 s steps, from 15 minutes before the first cutoff to 15 minutes
-             after the last one, in units of 10 m east / north of the airport and 100 ft
+             after the last one, in units of 10 m east / north of the airport and 100 ft, with its flight number (f) and type (ty) if --prepared or --data has them
   forecasts  per cutoff (every 5 minutes, or every minute with --prepared), for each aircraft airborne and heard in the last minute: the model's positions at
              1, 2, 5, 10 and 15 minutes, the straight-line positions, and the 10-minute spread (1 sigma)
 
@@ -39,6 +39,7 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import numpy as np
+import polars as pl
 import torch
 
 from skywatch import config, hub
@@ -148,6 +149,20 @@ def runways(apt: config.Airport, ref: tuple[float, float]) -> list[list[int]]:
     return out
 
 
+def flight_names(clean: Path, start: float, end: float) -> dict[str, tuple[str, str]]:
+    """Flight number (or registration) and aircraft type reported by each hex id between two times, from the cleaned
+    reports that preprocessing leaves beside the shards."""
+    day = lambda t: datetime.fromtimestamp(t, timezone.utc).date()
+    files = [clean / f"{d}.parquet" for d in sorted({day(start), day(end)})]
+    files = [p for p in files if p.exists()]
+    if not files:
+        return {}
+    df = pl.concat([pl.read_parquet(p, columns=["hex", "flight", "type", "t"]) for p in files])
+    df = df.filter(pl.col("t").is_between(start, end)).with_columns(pl.col("flight").str.strip_chars().replace("", None))
+    df = df.group_by("hex").agg(pl.col("flight", "type").drop_nulls().mode().sort().first())
+    return {h: (f or "", t or "") for h, f, t in df.iter_rows()}
+
+
 def hour(ds, by_cutoff: dict, start: float, every_s: int) -> dict:
     """Tracks and forecasts for an hour of cutoffs every every_s seconds from start; tracks run 15 minutes
     either side."""
@@ -228,6 +243,9 @@ for region in a.region or hub.REGIONS:
             ds, every = sw.dataset(model, region, region_dir, days=near, stride_s=300, forecast_targets=False), 300
         by_cutoff = {float(ds.t0[r[K - 1]]) + 900: i for i, r in enumerate(ds.samples)}
         h = hour(ds, by_cutoff, start, every)
+        names = flight_names((Path(a.prepared) if a.prepared else region_dir.parent) / region / "clean", start - 900, start + 4500)
+        for t in h["tracks"]:
+            t["f"], t["ty"] = names.get(t["id"], ("", ""))
         loc = datetime.fromtimestamp(start, timezone.utc).astimezone(tz)
         h["label"] = f"{loc:%a %b} {loc.day} · {loc:%-I:%M %p}".replace("AM", "am").replace("PM", "pm")
         h["utc"] = datetime.fromtimestamp(start, timezone.utc).strftime("%Y-%m-%d %H:%M")
