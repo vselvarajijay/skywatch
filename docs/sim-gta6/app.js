@@ -8,6 +8,7 @@ import { atlas, livery, COLUMNS, ROWS } from './liveries.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
+const TRAINED = ['bay_area'];                               // a training region, shown on days kept out of training; the others are held out whole
 const STARS = { sea: ['DAL1045', 3600] };                    // where to begin: a flight past the skyline, seconds into the hour
 const NAMES = { golden: 'Golden hour', dusk: 'Dusk', night: 'Night', day: 'Day' };
 const MIN = [1, 2, 5, 10, 15], LEAD = MIN.map((m) => m * 60 - 10);     // seconds after the cutoff of each horizon
@@ -310,6 +311,10 @@ async function airport(region, wanted) {
     const [d, g] = await Promise.all([loadFlights(region), loadGround(region)]);
     if (mine !== loading) return;
     D = d; G = g;
+    const seen = TRAINED.includes(region);
+    $('held').hidden = false; $('held').classList.toggle('seen', seen);
+    $('held').firstChild.textContent = seen ? 'Held-out days' : 'Held-out airport';
+    $('held').lastChild.textContent = seen ? 'Skywatch-1 trained here, but never on these days.' : `Skywatch-1 never trained on ${PLACES[region]} traffic.`;
     scene.setPlace(g); g.photos.forEach((p) => p.close()); g.photos = null;
     scene.setBuildings(g.buildings); g.buildings = null; scene.setLamps(g.lamps); g.lamps = null; scene.setStructures(g.structures); scene.setShapes(g.shapes); g.shapes = null;
     g.close.forEach(async (c, i) => {                        // the sharper photographs arrive while the flight is already on
@@ -343,7 +348,11 @@ function next() {                                           // the flight is ove
   const n = D.hours.indexOf(hour), same = hour.planes.filter((q) => q.group === plane.group), p = same[(same.indexOf(plane) + 1) % same.length];
   choose(n, p);
 }
-for (const [k, v] of Object.entries(PLACES)) $('airport').append(new Option(v, k));
+for (const [label, keys] of [['Held out: never trained on', Object.keys(PLACES).filter((k) => !TRAINED.includes(k))], ['Trained here, on other days', TRAINED]]) {
+  const o = document.createElement('optgroup'); o.label = label;
+  for (const k of keys) o.append(new Option(PLACES[k], k));
+  $('airport').append(o);
+}
 $('airport').onchange = (e) => airport(e.target.value);
 $('flight').onchange = (e) => { const [n, i] = e.target.value.split(':').map(Number); choose(n, D.hours[n].planes.find((p) => p.i === i)); };
 $('looks').innerHTML = Object.entries(NAMES).map(([k, v]) => `<button data-l="${k}">${v}</button>`).join('');
