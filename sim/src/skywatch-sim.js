@@ -94,17 +94,19 @@
   // the share each takes. All of it is the visitor's to change, and is kept in this browser.
   const VIEWS = ['map', 'cockpit', 'chase'], LAYOUTS = ['left', 'right', 'top', 'columns'], KEPT = 'skywatch-sim-layout';
   const FIRST = {m: 'chase', a: 'map', b: 'cockpit'};
-  const SHARE = {left: [0.69, 0.5], right: [0.69, 0.5], top: [0.66, 0.5], columns: [0.34, 0.5], phone: [0.74, 0.5]};
+  const SHARE = {left: [0.69, 0.5], right: [0.69, 0.5], top: [0.66, 0.5], columns: [0.34, 0.5], columns2: [0.5, 0.5], phone: [0.74, 0.5]};
   const LIMIT = [0.15, 0.88], phone = matchMedia('(max-width:760px)');
-  let layout = 'left', slots = {...FIRST}, shares = {}, heights = {};
+  let layout = 'left', slots = {...FIRST}, shares = {}, heights = {}, hidden = [];
   try {
     const kept = JSON.parse(localStorage.getItem(KEPT)) || {};
     if (LAYOUTS.includes(kept.layout)) layout = kept.layout;
     if (VIEWS.every(v => Object.values(kept.slots || {}).includes(v))) slots = {m: kept.slots.m, a: kept.slots.a, b: kept.slots.b};
     for (const k of Object.keys(SHARE)) if (kept.shares?.[k]?.length === 2 && kept.shares[k].every(v => v >= LIMIT[0] && v <= LIMIT[1])) shares[k] = kept.shares[k];
     for (const k of ['wide', 'phone']) if (kept.heights?.[k] >= 240 && kept.heights[k] <= 2400) heights[k] = kept.heights[k];
+    if (Array.isArray(kept.hidden)) hidden = VIEWS.filter(v => kept.hidden.includes(v) && v !== slots.m);   // the large view always shows
   } catch { /* nothing kept, or storage is off */ }
-  const arrangement = () => phone.matches ? 'phone' : layout, room = () => phone.matches ? 'phone' : 'wide';
+  const visible = () => ['m', 'a', 'b'].map(k => slots[k]).filter(v => !hidden.includes(v));
+  const arrangement = () => phone.matches ? 'phone' : layout === 'columns' && visible().length === 2 ? 'columns2' : layout, room = () => phone.matches ? 'phone' : 'wide';
   const share = () => shares[arrangement()] || SHARE[arrangement()];
 
   function arrange(keep = true) {
@@ -112,9 +114,18 @@
     stage.dataset.layout = shown; stage.dataset.main = slots.m;
     for (const [k, v] of Object.entries({m, r: 1 - m, a, b: 1 - a, ra: (1 - m) * a, rb: (1 - m) * (1 - a)})) stage.style.setProperty(`--${k}`, fr(v));
     if (heights[room()]) stage.style.setProperty('--height', `${heights[room()]}px`); else stage.style.removeProperty('--height');
-    for (const [slot, name] of Object.entries(slots)) {
+    const seen = visible();
+    stage.dataset.count = String(seen.length);
+    $('bar-main').hidden = seen.length < 2; $('bar-small').hidden = seen.length < 3;
+    for (const b of $('shown').children) {
+      const on = seen.includes(b.dataset.show);
+      b.setAttribute('aria-pressed', String(on)); b.disabled = on && seen.length === 1;
+      b.title = b.disabled ? 'The last view stays' : `${on ? 'Hide' : 'Show'} this view`;
+    }
+    for (const name of VIEWS) {
+      const slot = ['m', 'a', 'b'][seen.indexOf(name)];
       const v = stage.querySelector(`[data-view=${name}]`), b = v.querySelector('.name'), main = slot === 'm';
-      v.dataset.slot = slot; v.classList.toggle('main', main);
+      v.hidden = !slot; v.dataset.slot = slot || ''; v.classList.toggle('main', main);
       if (main) b.removeAttribute('aria-label'); else b.setAttribute('aria-label', `Enlarge ${b.textContent}`);
     }
     $('bar-main').setAttribute('aria-orientation', shown === 'top' ? 'horizontal' : 'vertical');
@@ -123,17 +134,26 @@
     $('bar-height').setAttribute('aria-valuenow', String(Math.round(stage.clientHeight)));
     $('bar-height').setAttribute('aria-valuemin', '240'); $('bar-height').setAttribute('aria-valuemax', '2400');
     for (const b of $('layout').children) b.setAttribute('aria-pressed', String(b.dataset.layout === layout));
-    $('reset').hidden = layout === 'left' && !Object.keys(shares).length && !Object.keys(heights).length && Object.keys(FIRST).every(k => slots[k] === FIRST[k]);
+    $('reset').hidden = layout === 'left' && !Object.keys(shares).length && !Object.keys(heights).length && !hidden.length && Object.keys(FIRST).every(k => slots[k] === FIRST[k]);
     dirty = true;
-    if (keep) try { localStorage.setItem(KEPT, JSON.stringify({layout, slots, shares, heights})); } catch { /* storage is off */ }
+    if (keep) try { localStorage.setItem(KEPT, JSON.stringify({layout, slots, shares, heights, hidden})); } catch { /* storage is off */ }
   }
   function swap(one, two) {
     const at = name => Object.keys(slots).find(k => slots[k] === name), a = at(one), b = at(two);
     slots[a] = two; slots[b] = one; arrange();
   }
+  function show(name, on) {
+    if (!on && visible().length === 1) return;
+    hidden = hidden.filter(v => v !== name);
+    if (!on) hidden.push(name);
+    if (!on && slots.m === name) swap(name, visible()[0]); else arrange();      // the next view becomes the large one
+  }
+  for (const b of $('shown').children) b.onclick = () => show(b.dataset.show, hidden.includes(b.dataset.show));
+  for (const v of stage.querySelectorAll('.view')) v.querySelector('.hide').onclick = () => show(v.dataset.view, false);
   for (const b of $('layout').children) b.onclick = () => { layout = b.dataset.layout; arrange(); };
-  $('reset').onclick = () => { layout = 'left'; slots = {...FIRST}; shares = {}; heights = {}; arrange(); };
+  $('reset').onclick = () => { layout = 'left'; slots = {...FIRST}; shares = {}; heights = {}; hidden = []; arrange(); };
   phone.addEventListener('change', () => arrange(false));
+  hidden = hidden.filter(v => v !== query.get('view'));
   if (VIEWS.includes(query.get('view')) && query.get('view') !== slots.m) {
     const k = Object.keys(slots).find(q => slots[q] === query.get('view'));
     slots[k] = slots.m; slots.m = query.get('view');
@@ -152,7 +172,7 @@
       const box = v => stage.querySelector(`[data-slot=${v}]`).getBoundingClientRect(), side = upright() ? 'width' : 'height';
       // the space the bar divides, and which way the first share grows
       const [one, two] = i ? ['a', 'b'] : ['m', 'a'], first = box(one)[side];
-      const total = i || stage.dataset.layout !== 'columns' ? first + box(two)[side] : first + box('a')[side] + box('b')[side];
+      const total = i || stage.dataset.layout !== 'columns' || stage.dataset.count === '2' ? first + box(two)[side] : first + box('a')[side] + box('b')[side];
       from = {at: upright() ? e.clientX : e.clientY + scrollY, first, total, sign: !i && stage.dataset.layout === 'right' ? -1 : 1, height: stage.clientHeight};
     });
     bar.addEventListener('pointermove', e => {
@@ -307,8 +327,8 @@
   // The large view is painted every time; while playing, the two small ones take turns.
   let turn = 0;
   function paint() {
-    const small = ['map', 'cockpit', 'chase'].filter(v => v !== stage.dataset.main), skip = playing ? small[turn++ % 2] : '';
-    const canvas = name => name === skip ? null : $(name);
+    const small = visible().slice(1), skip = playing && small.length > 1 ? small[turn++ % 2] : '';
+    const canvas = name => name === skip || hidden.includes(name) ? null : $(name);
     const s = sim.render({time, id, minutes: ahead, within: RIGHT_NM, playing, compare, map: canvas('map'), cockpit: canvas('cockpit'), chase: canvas('chase'), mapView, look});
     if (!s) { choose(SCENES[0].id, SCENES[0].at); return; }
     radius = s.radiusNm;

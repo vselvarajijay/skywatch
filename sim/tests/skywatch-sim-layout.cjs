@@ -41,6 +41,21 @@ const {chromium}=require('playwright-core');
     await page.click('#reset');await settle();
     assert.equal(await page.getAttribute('#stage','data-main'),'chase');
     assert(!await page.isVisible('#reset'));
+
+    // A view can be hidden and brought back; the rest fill the space, and the last one stays.
+    const area=await rect('#stage');
+    await page.click('[data-view=chase] .hide');await settle();
+    assert.equal(await page.getAttribute('#stage','data-main'),'map');
+    const [one,two]=[await rect('[data-view=map]'),await rect('[data-view=cockpit]')];
+    assert(Math.abs(one.width+two.width+12-area.width)<3 && Math.abs(two.height-area.height)<3,'two views do not fill the space');
+    await drag('#bar-main',-80,0);
+    assert(Math.abs((await rect('[data-view=map]')).width-one.width+80)<4,'the bar between two views does not follow');
+    await page.click('[data-show=cockpit]');await settle();
+    const only=await rect('[data-view=map]');
+    assert(Math.abs(only.width-area.width)<3 && Math.abs(only.height-area.height)<3,'one view does not fill the space');
+    assert(await page.isDisabled('[data-show=map]'));
+    await page.click('[data-show=chase]');await page.click('[data-show=cockpit]');await settle();
+    for(const n of ['map','cockpit','chase'])assert(await page.isVisible('#'+n),n+' did not come back');
     assert.deepEqual(errors,[]);
     console.log('Skywatch Sim layout passed');
   }finally{await browser.close();}

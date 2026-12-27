@@ -24,6 +24,11 @@
   <span class="pill">research preview</span>
   <div class="arrange">
     <button type="button" class="reset" id="reset" hidden>Reset layout</button>
+    <div class="seg shown" id="shown" role="group" aria-label="Show or hide views">
+      <button type="button" data-show="map" aria-pressed="true">Top down</button>
+      <button type="button" data-show="cockpit" aria-pressed="true">Cockpit</button>
+      <button type="button" data-show="chase" aria-pressed="true">Chase</button>
+    </div>
     <div class="seg" id="layout" role="group" aria-label="Arrange the views">
       <button type="button" data-layout="left" aria-label="Large view on the left" title="Large view on the left"><svg viewBox="0 0 20 16" aria-hidden="true"><rect x="0" y="0" width="12" height="16" rx="1.5"/><rect x="14" y="0" width="6" height="7" rx="1.5"/><rect x="14" y="9" width="6" height="7" rx="1.5"/></svg></button>
       <button type="button" data-layout="right" aria-label="Large view on the right" title="Large view on the right"><svg viewBox="0 0 20 16" aria-hidden="true"><rect x="8" y="0" width="12" height="16" rx="1.5"/><rect x="0" y="0" width="6" height="7" rx="1.5"/><rect x="0" y="9" width="6" height="7" rx="1.5"/></svg></button>
@@ -53,6 +58,7 @@
   <section class="view" data-view="map" aria-label="Top down">
     <canvas id="map" tabindex="0" role="img" aria-label="Top-down map of the flight, its actual path and its predicted positions"></canvas>
     <button class="name" type="button" title="Drag onto another view to swap them">Top down</button>
+    <button class="hide" type="button" aria-label="Hide top down" title="Hide this view">✕</button>
     <div class="tools">
       <button type="button" id="zoom-in" aria-label="Zoom in">+</button><button type="button" id="zoom-out" aria-label="Zoom out">−</button><button type="button" id="recentre" hidden>Follow flight</button>
     </div>
@@ -60,10 +66,12 @@
   <section class="view" data-view="cockpit" aria-label="Cockpit">
     <canvas id="cockpit" role="img" aria-label="View ahead from the cockpit, with the actual path and predicted positions"></canvas>
     <button class="name" type="button" title="Drag onto another view to swap them">Cockpit</button>
+    <button class="hide" type="button" aria-label="Hide cockpit" title="Hide this view">✕</button>
   </section>
   <section class="view" data-view="chase" aria-label="Chase">
     <canvas id="chase" role="img" aria-label="View from behind the aircraft, with the actual path and predicted positions"></canvas>
     <button class="name" type="button" title="Drag onto another view to swap them">Chase</button>
+    <button class="hide" type="button" aria-label="Hide chase" title="Hide this view">✕</button>
   </section>
   <div class="bar" id="bar-main" role="separator" tabindex="0" aria-label="Resize the large view" title="Drag to resize, double-click to reset"></div>
   <div class="bar" id="bar-small" role="separator" tabindex="0" aria-label="Resize the small views" title="Drag to resize, double-click to reset"></div>

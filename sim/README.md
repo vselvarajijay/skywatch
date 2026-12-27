@@ -12,7 +12,7 @@ Each view draws the path the aircraft flew in white and the positions
 - Drag to look around or to move the map, scroll to zoom, double-click to reset.
 - Arrange the views as you like: drag the bars between them to resize, drag the bar below them to make them all taller,
   drag a view by its name onto another to swap them, or click the name of a small view to make it the large one. The
-  buttons at the top put the large view left, right or on top, or all three side by side. The browser remembers it.
+  ✕ on a view hides it, and the buttons with its name at the top bring it back. The other buttons there put the large view left, right or on top, or all three side by side. The browser remembers it.
 - Under the views, each predicted position is marked right (within 3 nm) or wrong by its distance to the closest point of the path the aircraft flew.
 - Space plays or pauses; the arrow keys step 30 seconds.
 
