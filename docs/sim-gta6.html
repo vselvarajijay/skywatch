@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Skywatch-1 in 3D: predicted and flown</title>
+<meta name="description" content="Follow recorded flights over real terrain at four airports, with Skywatch-1's predicted positions beside the path each aircraft flew.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="sim-gta6/style.css">
+</head>
+<body>
+<canvas id="c" aria-label="Chase view of an aircraft over real terrain, with the path it flew in white and predicted positions in magenta"></canvas>
+<div id="tags"></div>
+<header>
+  <h1 id="name">Skywatch-1</h1>
+  <p id="now"></p>
+  <p id="key">White is the path flown. <b>Magenta</b> is where Skywatch-1 put the aircraft<span id="made"></span>. <span id="oldkey" hidden><b class="o">Violet</b> is the model at step 2,000.</span></p>
+</header>
+<button id="map" aria-label="Map: switch between the whole forecast and the area nearby"><canvas></canvas></button>
+<button id="reset" hidden>Reset view</button>
+<div id="bar">
+  <button id="play" aria-label="Pause"></button><span id="time"></span>
+  <div id="track"><input id="scrub" type="range" step="1" aria-label="Time in the flight"></div>
+  <button id="speed" aria-label="Playback speed"></button>
+  <div id="picks">
+    <select id="airport" aria-label="Airport"></select>
+    <select id="flight" aria-label="Flight"></select>
+    <button id="old" aria-pressed="false">Compare step 2,000</button>
+  </div>
+  <div id="looks" role="group" aria-label="Light"></div>
+  <p id="credit">The light is a look, not the recorded time of day. Flights: adsb.lol. Imagery: USGS. Terrain: Mapzen. Buildings and roads: &copy; OpenStreetMap contributors, Overture Maps.</p>
+</div>
+<div id="msg" role="status">Loading</div>
+<script type="module" src="sim-gta6/app.js"></script>
+</body>
+</html>

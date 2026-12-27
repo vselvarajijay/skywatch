@@ -217,7 +217,7 @@ skywatch/            the package: model, data pipeline, inference API, Hub downl
   preprocess.py      raw ADS-B + METAR to shards
   configs/           airports (from OurAirports) and the regions the model knows
 examples/            quickstart.py, evaluate.py, forecast_map.py, data_sea.yaml
-scripts/             download_data.py; build_replay.py and build_sim_forecasts.py (data for the site and the sim);
+scripts/             download_data.py; build_replay.py, build_sim_forecasts.py and build_scenery.py (data for the site and the sim);
                      score_turns.py (error on turning and straight flight); compare_checkpoints.py (step 2,000 beside 16,000)
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change

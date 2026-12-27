@@ -13,6 +13,9 @@ skywatch.preprocess on the raw files, with the release's settings) for the busy-
 --previous step-2000 also runs those older weights on the same samples and writes their positions, in the same order
 as the forecasts, to <region>-step-2000.json. The replay draws them for comparison.
 
+--altitudes writes only <region>-altitudes.json: the predicted altitudes (100 ft above sea level) of the forecasts already
+in <region>.json, in the same order, for the 3D page (docs/sim-gta6.html).
+
 The published test shards are windowed every 5 minutes, so by default the model forecasts every 5 minutes.
 --prepared points at shards of the same days windowed every minute (python -m skywatch.preprocess with
 window.stride_s: 60, one folder per region), and the model then forecasts every minute. Its windows are
@@ -64,6 +67,7 @@ ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cp
 ap.add_argument("--cache", default=str(ROOT / "data" / "natural-earth"))
 ap.add_argument("--prepared", help="folder of <region>/ shards windowed every minute (see above)")
 ap.add_argument("--previous", help="tag of older weights to compare with, such as step-2000")
+ap.add_argument("--altitudes", action="store_true", help="write only the predicted altitudes (see above)")
 ap.add_argument("--out", default=str(ROOT / "docs" / "assets" / "replay"))
 a = ap.parse_args()
 
@@ -172,6 +176,8 @@ def hour(ds, by_cutoff: dict, start: float, every_s: int) -> dict:
     pts: dict[int, dict[int, tuple]] = {}
     fc: list[list] = []
     older: list[list] = []
+    alt: list[list] = []
+    older_alt: list[list] = []
     for c in track_samples:
         item = ds[by_cutoff[c]]
         x, last, hexid = last_reports(item)
@@ -201,9 +207,11 @@ def hour(ds, by_cutoff: dict, start: float, every_s: int) -> dict:
                         "s": np.round(straight * 100).astype(int).ravel().tolist(),
                         "r": round(float((w[i] * sig[i]).sum()), 2)})
         fc.append(row)
+        alt.append(np.round(pos[keep, :, 2] * 10).astype(int).tolist())
         if previous:
             old = sw.own_forecasts(previous, batch)["position"].cpu().numpy()
             older.append([np.round(old[i, :, :2] * 100).astype(int).ravel().tolist() for i in np.flatnonzero(keep)])
+            older_alt.append(np.round(old[keep, :, 2] * 10).astype(int).tolist())
     ids = sorted(pts)
     tracks = []
     for h in ids:
@@ -219,7 +227,7 @@ def hour(ds, by_cutoff: dict, start: float, every_s: int) -> dict:
         for r in row:
             r["i"] = index[r.pop("id")]
     return {"start": int(t_lo), "cutoffs": [int(c - t_lo) for c in cut], "tracks": tracks, "forecasts": fc,
-            "older": older}
+            "older": older, "alt": alt, "older_alt": older_alt}
 
 
 out_dir = Path(a.out)
@@ -260,7 +268,19 @@ for region in a.region or hub.REGIONS:
                          "y": round(config.enu(p.lat, p.lon, *reg.ref)[1] / 10)} for p in reg.airports],
            "runways": [r for p in reg.airports for r in runways(p, reg.ref)], "outlines": outlines(reg.ref), "hours": hours,
            "model": "vselvarajijay/skywatch-1"}
-    older = [h.pop("older") for h in hours]
+    older, alt, older_alt = ([h.pop(k) for h in hours] for k in ("older", "alt", "older_alt"))
+    if a.altitudes:
+        kept = json.loads((out_dir / f"{region}.json").read_text())["hours"]
+        assert [k["cutoffs"] for k in kept] == [h["cutoffs"] for h in hours], "not the hours in the published file"
+        for k, h in zip(kept, hours):
+            for one, two in zip(k["forecasts"], h["forecasts"]):
+                assert [f["i"] for f in one] == [f["i"] for f in two], "not the forecasts in the published file"
+                assert all(abs(p - q) <= 5 for f, g in zip(one, two) for p, q in zip(f["p"], g["p"])), "positions differ"
+        path = out_dir / f"{region}-altitudes.json"
+        path.write_text(json.dumps({"region": region, "units": "100 ft", "current": alt, "previous": older_alt},
+                                   separators=(",", ":")))
+        print(f"wrote {path} ({path.stat().st_size / 1e6:.2f} MB)")
+        continue
     if a.previous:
         (out_dir / f"{region}-{a.previous}.json").write_text(json.dumps(
             {"region": region, "model": "vselvarajijay/skywatch-1", "revision": a.previous, "hours": older},

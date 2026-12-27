@@ -1,0 +1,403 @@
+/* The 3D airport page: recorded flights over real ground, chased by the camera, with Skywatch-1's predictions.
+   The model gives positions at 1, 2, 5, 10 and 15 minutes, not a path, so spots are never joined. Each minute brings a
+   new forecast from the aircraft's real position. The error is the distance to the closest point of the path flown.
+   Flights: ../assets/replay (scripts/build_replay.py). Ground: ../assets/scenery (scripts/build_scenery.py). */
+import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
+
+const $ = (id) => document.getElementById(id);
+const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
+const NAMES = { golden: 'Golden hour', dusk: 'Dusk', night: 'Night', day: 'Day' };
+const MIN = [1, 2, 5, 10, 15], LEAD = MIN.map((m) => m * 60 - 10);     // seconds after the cutoff of each horizon
+const SPEEDS = [1, 4, 15, 30], FT = 0.3048, NM = 1852, VIOLET = [.75, .5, 2.1];
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(screen.width, screen.height) < 700;
+const query = new URLSearchParams(location.search);
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+const hash = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+const canvas = $('c');
+const say = (text) => { $('msg').hidden = !text; $('msg').textContent = text || ''; };
+let scene;
+try { scene = createFlightScene(canvas, { skySize: small ? 1024 : 2048, reach: small ? .6 : 1 }); }
+catch (e) { say('This view needs WebGL 2 with HDR colour. Try a current desktop or phone browser.'); throw e; }
+canvas.addEventListener('webglcontextlost', () => { stopped = true; say('The graphics driver stopped this view. Reload the page to start again.'); });
+
+let D = null, G = null, hour = null, plane = null, T = 0, clock = 0, playing = !still, speed = 4, look = NAMES[query.get('look')] ? query.get('look') : 'golden';
+let yaw = 0, lift = 0, zoom = 1, camH = null, picked = null, traffic = [], shown = null, compare = query.has('compare'), wide = true, span = 0, stopped = false;
+
+/* ---------- the ground ---------- */
+const get = async (path, as) => { const r = await fetch(new URL(`../assets/${path}`, import.meta.url)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r[as](); };
+const pixels = (im, n) => { const c = document.createElement('canvas'); c.width = c.height = n; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, n, n); return g; };
+async function heights(path, [e, n, side]) {               // metres above the sea; below 0 is water
+  const im = await createImageBitmap(await get(path, 'blob'), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), N = im.width;
+  const d = pixels(im, N).getImageData(0, 0, N, N).data, height = new Float32Array(N * N), lake = new Uint8Array(N * N);
+  for (let i = 0; i < N * N; i++) { height[i] = (d[i * 4] * 256 + d[i * 4 + 1]) / 5 - 100; lake[i] = d[i * 4 + 2] > 127 ? 1 : 0; }
+  return { n: N, height, lake, box: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000] };
+}
+const image = async (path, n) => createImageBitmap(await get(path, 'blob'), small ? { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' } : {});
+function sample(g, x, z) {
+  const u = clamp((x - g.box[0]) / g.box[2] * g.n - .5, 0, g.n - 1.001), v = clamp((z - g.box[1]) / g.box[2] * g.n - .5, 0, g.n - 1.001);
+  const i = u | 0, j = v | 0, a = u - i, b = v - j, h = g.height, o = j * g.n + i;
+  return (h[o] * (1 - a) + h[o + 1] * a) * (1 - b) + (h[o + g.n] * (1 - a) + h[o + g.n + 1] * a) * b;
+}
+const inBox = (g, x, z) => x > g.box[0] && z > g.box[1] && x < g.box[0] + g.box[2] && z < g.box[1] + g.box[2];
+const groundAt = (g, x, z) => inBox(g.mid, x, z) ? sample(g.mid, x, z) : inBox(g.far, x, z) ? sample(g.far, x, z) : -60;
+
+async function loadGround(region) {
+  const at = `scenery/${region}/`, info = await get(at + 'scene.json', 'json');
+  const [mid, far, near, midPhoto, farPhoto, bin] = await Promise.all([heights(at + 'height.webp', info.mid), heights(at + 'far-height.webp', info.far),
+    image(at + 'near.webp', 2048), image(at + 'mid.webp', 2048), image(at + 'far.webp', 1024), get(at + 'objects.bin', 'arrayBuffer')]);
+  const [e, n, side] = info.near;
+  const g = { mid, far, near: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], photos: [near, midPhoto, farPhoto] };
+  const raw = new Int16Array(bin), lamps = [], glow = new Float32Array(512 * 512);
+  g.buildings = new Float32Array(info.buildings * 8);
+  for (let i = 0; i < info.buildings; i++) {
+    const [x, y, w, d, h, rot] = raw.subarray(i * 6, i * 6 + 6);                 // a little below ground, so none floats on a slope
+    g.buildings.set([x, Math.max(0, groundAt(g, x, -y)) - 4, -y, rot / 100, w, h / 10 + 4, d, (i * .61803) % 1 * .99 + .001], i * 8);
+  }
+  const lamp = (x, y, z, kind) => {
+    lamps.push(x, y, z, kind);
+    if (kind > 5) return;
+    const u = Math.floor((x - mid.box[0]) / mid.box[2] * 512), v = Math.floor((z - mid.box[1]) / mid.box[2] * 512);
+    if (u >= 0 && v >= 0 && u < 512 && v < 512) glow[v * 512 + u] += kind < 2 ? 1.5 : 1;
+  };
+  for (let i = 0, o = info.buildings * 6; i < info.lights; i++, o += 3) { const x = raw[o] * 2, z = -raw[o + 1] * 2; lamp(x, Math.max(0, groundAt(g, x, z)) + 9, z, raw[o + 2]); }
+  // runway lights: white edges, green where an aircraft arrives, red at the far end
+  const done = new Set();
+  for (const [x0, y0, x1, y1] of info.runways) {
+    const L = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / L, uy = (y1 - y0) / L;
+    const put = (s, o, kind) => { const x = x0 + ux * s - uy * o, z = -(y0 + uy * s + ux * o); lamps.push(x, Math.max(0, groundAt(g, x, z)) + 1.5, z, kind); };
+    for (let o = -20; o <= 20; o += 8) put(-8, o, 11);
+    const key = [Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join();
+    if (done.has(key)) continue;
+    done.add(key);
+    for (let s = 0; s <= L; s += 60) { put(s, -26, 10); put(s, 26, 10); }
+  }
+  g.runways = [...new Map(info.runways.map(([x0, y0, x1, y1]) => [[Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join(), [x0, -y0, x1, -y1]])).values()];
+  bridges(g, info.bridges, lamp, region);
+  g.lamps = new Float32Array(lamps);
+  g.glow = { n: 512, data: blur(glow, 512) };
+  g.roads = info.roads.map((r) => road(g, r)).filter((r) => r.length > 200);
+  g.boats = boats(g);
+  g.map = [[farPhoto, far, 512], [midPhoto, mid, 1024]].map(([im, h, size]) => paint(im, h, size));
+  return g;
+}
+function blur(a, n) {                                       // street light seen from afar: a soft map of where the lamps are
+  let b = new Float32Array(n * n);
+  for (let pass = 0; pass < 2; pass++) for (const step of [1, n]) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const o = step === 1 ? j * n + i : i * n + j; let s = 0;
+      for (let k = -2; k <= 2; k++) s += i + k < 0 || i + k >= n ? 0 : a[o + k * step];
+      b[o] = s / 5;
+    }
+    [a, b] = [b, a];
+  }
+  return Uint8Array.from(a, (v) => 255 * (1 - Math.exp(-v * .8)));
+}
+function bridges(g, list, lamp, region) {
+  g.structures = []; g.cables = [];
+  for (const b of list) {
+    const p = []; for (let i = 0; i < b.line.length; i += 2) p.push([b.line[i], -b.line[i + 1]]);
+    const cum = [0]; for (let i = 1; i < p.length; i++) cum.push(cum[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const L = cum[cum.length - 1], ramp = Math.min(700, L * .35);
+    const on = (s) => { let i = 1; while (i < p.length - 1 && cum[i] < s) i++; const f = (s - cum[i - 1]) / (cum[i] - cum[i - 1] || 1), a = p[i - 1], c = p[i]; return [a[0] + (c[0] - a[0]) * f, a[1] + (c[1] - a[1]) * f, Math.atan2(c[1] - a[1], c[0] - a[0])]; };
+    const ends = [0, L].map((s) => { const q = on(s); return Math.max(2, groundAt(g, q[0], q[1])); });
+    const deck = (s) => { const q = on(s), k = Math.min(1, Math.min(s, L - s) / ramp), e = s < L / 2 ? ends[0] : ends[1], u = k * k * (3 - 2 * k); return Math.max(e + (Math.max(b.deck, e) - e) * u, groundAt(g, q[0], q[1]) + 1); };
+    const n = Math.ceil(L / 25);
+    for (let i = 0; i < n; i++) {
+      const s = (i + .5) / n * L, [x, z, rot] = on(s), y = deck(s);
+      g.structures.push({ x, y: y - 3, z, rot, w: L / n + 2, h: 3, d: b.wide, kind: 2 });
+      if (!b.towers && i % 3 === 1 && y > 6) g.structures.push({ x, y: -2, z, rot, w: 4, h: y, d: b.wide * .7, kind: 2 });
+      if (i % 2) for (const o of [-1, 1]) lamp(x - Math.sin(rot) * o * b.wide / 2, y + 9, z + Math.cos(rot) * o * b.wide / 2, 0);
+    }
+    if (!b.towers) continue;
+    const gate = region === 'bay_area' && p[0][0] < -5000 && L < 4000, top = b.top, color = gate ? [.6, .13, .07] : [.55, .56, .6];     // the Golden Gate is orange
+    const side = (s, y, o) => { const [x, z, rot] = on(clamp(s, 0, L)); return [x - Math.sin(rot) * o * b.wide / 2, y, z + Math.cos(rot) * o * b.wide / 2]; };
+    const at = b.towers.map((f) => f * L);
+    for (const s of at) {
+      const [, , rot] = on(s), y = deck(s);
+      for (const o of [-1, 1]) { const q = side(s, 0, o * 1.1); g.structures.push({ x: q[0], y: -2, z: q[2], rot, w: 9, h: top + 2, d: 7, kind: gate ? 4 : 2 }); }
+      for (const h of [.25, .55, .95]) { const q = side(s, 0, 0); g.structures.push({ x: q[0], y: y + (top - y) * h, z: q[2], rot, w: 6, h: 7, d: b.wide * 1.1, kind: gate ? 4 : 2 }); }
+    }
+    // main cables, hung between the towers and down to the deck beyond them
+    const gap = at.length > 1 ? at[1] - at[0] : 600, stops = [Math.max(0, at[0] - gap * .4), ...at, Math.min(L, at[at.length - 1] + gap * .4)];
+    for (const o of [-1, 1]) for (let i = 1; i < stops.length; i++) {
+      const s0 = stops[i - 1], s1 = stops[i], y0 = i === 1 ? deck(s0) : top, y1 = i === stops.length - 1 ? deck(s1) : top, N = 16; let q = side(s0, y0, o * 1.1);
+      for (let k = 1; k <= N; k++) {
+        const f = k / N, s = s0 + (s1 - s0) * f, d = deck(s), sag = (y0 === y1 ? top - d - 4 : (top - d) * .25) * 4 * f * (1 - f), r = side(s, Math.max(d + 1, y0 + (y1 - y0) * f - sag), o * 1.1);
+        g.cables.push({ a: q, b: r, c: color }, { a: r, b: side(s, d, o * 1.1), c: color }); q = r;
+      }
+    }
+  }
+}
+function road(g, flat) {                                    // a motorway as points every 100 m or less, for the moving cars
+  const p = []; let s = 0;
+  for (let i = 2; i < flat.length; i += 2) {
+    const x0 = flat[i - 2], z0 = -flat[i - 1], dx = flat[i] - x0, dz = -flat[i + 1] - z0, L = Math.hypot(dx, dz), n = Math.ceil(L / 100);
+    for (let k = 0; k < n; k++) { const x = x0 + dx * k / n, z = z0 + dz * k / n; p.push([x, Math.max(1, groundAt(g, x, z)) + 2.5, z, s + L * k / n, dx / L, dz / L]); }
+    s += L;
+  }
+  const xs = p.map((q) => q[0]), zs = p.map((q) => q[2]);
+  return { p, length: s, box: [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)] };
+}
+function cars(eye) {
+  const out = [], reach = 5000;
+  for (const r of G.roads) {
+    if (eye[0] < r.box[0] - reach || eye[0] > r.box[2] + reach || eye[2] < r.box[1] - reach || eye[2] > r.box[3] + reach) continue;
+    const n = Math.floor(r.length / 90);
+    for (let k = 0; k < n && out.length < 500; k++) {
+      const d = k % 2 ? 1 : -1, s = ((k * 90 + hash(k, 3) * 60 + d * clock * 27) % r.length + r.length) % r.length, q = r.p[Math.min(r.p.length - 1, Math.floor(s / r.length * r.p.length))], f = s - q[3];
+      const x = q[0] + q[4] * f - q[5] * 7 * d, z = q[2] + q[5] * f + q[4] * 7 * d, vx = x - eye[0], vz = z - eye[2];
+      if (vx * vx + vz * vz > reach * reach) continue;
+      out.push({ x, y: q[1], z, c: (vx * q[4] + vz * q[5]) * d > 0 ? [4, .2, .1] : [3, 2.8, 2.3], s: 2.4 });
+    }
+  }
+  return out;
+}
+function boats(g) {                                         // on open water only, going round slowly
+  const out = [];
+  for (let i = 0; i < 6000 && out.length < 70; i++) {
+    const x = g.near[0] + hash(i, 1) * g.near[2], z = g.near[1] + hash(i, 2) * g.near[2], r = 250 + hash(i, 4) * 300;
+    let clear = true; for (let a = 0; a < 16 && clear; a++) clear = groundAt(g, x + Math.cos(a / 2.55) * r, z + Math.sin(a / 2.55) * r) < 0 && groundAt(g, x + Math.cos(a / 2.55) * (r + 150), z + Math.sin(a / 2.55) * (r + 150)) < 0;
+    if (clear) out.push({ x, z, r, size: 16 + hash(i, 5) * 34, v: 5 + hash(i, 6) * 6, a: hash(i, 7) * 6.283 });
+  }
+  return out;
+}
+function paint(im, h, size) {                               // the round map's ground: the photograph, with plain water
+  const g = pixels(im, size), d = g.getImageData(0, 0, size, size), k = h.n / size;
+  for (let j = 0, o = 0; j < size; j++) for (let i = 0; i < size; i++, o += 4) {
+    const q = Math.floor(j * k) * h.n + Math.floor(i * k), wet = h.height[q] < 0 || h.lake[q];
+    if (wet) d.data.set([38, 58, 98, 255], o); else for (let c = 0; c < 3; c++) d.data[o + c] = 34 + d.data[o + c] * .95;
+  }
+  g.putImageData(d, 0, 0);
+  return { canvas: g.canvas, box: h.box };
+}
+
+/* ---------- the flights ---------- */
+async function loadFlights(region) {
+  const [d, old, alt] = await Promise.all(['', '-step-2000', '-altitudes'].map((s) => get(`replay/${region}${s}.json`, 'json')));
+  d.hours.forEach((h, n) => {
+    for (const t of h.tracks) prepare(t, d.track_step_s);
+    const seen = new Map();
+    h.forecasts.forEach((row, j) => row.forEach((f, m) => {
+      const spots = (p, a) => MIN.map((_, k) => ({ x: p[k * 2] * 10, z: -p[k * 2 + 1] * 10, alt: a[k] * 100 * FT }));
+      const p = seen.get(f.i) || { i: f.i, from: h.cutoffs[j], forecasts: new Map() }; seen.set(f.i, p);
+      p.to = h.cutoffs[j]; p.forecasts.set(h.cutoffs[j], { new: spots(f.p, alt.current[n][j][m]), old: spots(old.hours[n][j][m], alt.previous[n][j][m]) });
+    }));
+    const landed = (t, k) => t.g[k] || (t.a[k] < 20 && d.airports.some((p) => Math.hypot(t.x[k] - p.x, t.y[k] - p.y) < 1000));
+    h.planes = [...seen.values()].filter((p) => p.forecasts.size >= 10).map((p) => {
+      const t = h.tracks[p.i], up = landed(t, 0), down = landed(t, t.t.length - 1);
+      return { ...p, t, name: t.f || t.id.toUpperCase(), group: !/^[A-Z]{3}\d/.test(t.f) ? 'Small and private' : down && !up ? 'Arriving' : up && !down ? 'Departing' : 'Passing through', end: Math.min(p.to + 60, t.end) };
+    }).sort((a, b) => a.from - b.from);
+  });
+  return d;
+}
+const GROUPS = ['Arriving', 'Departing', 'Passing through', 'Small and private'];
+function prepare(t, step) {                                 // every sample on the 20 s grid, gaps bridged, altitude steps smoothed
+  const k0 = t.t[0], n = t.t[t.t.length - 1] - k0 + 1, x = new Float32Array(n), z = new Float32Array(n), raw = new Float32Array(n);
+  for (let j = 0; j < t.t.length; j++) {
+    const k = t.t[j] - k0, now = [t.x[j] * 10, -t.y[j] * 10, t.a[j] * 100 * FT]; [x[k], z[k], raw[k]] = now;
+    if (j) { const b = t.t[j - 1] - k0; for (let q = b + 1; q < k; q++) for (const a of [x, z, raw]) a[q] = a[b] + (a[k] - a[b]) * (q - b) / (k - b); }
+  }
+  const y = raw.map((v, i) => i && i < n - 1 ? (raw[i - 1] + 2 * v + raw[i + 1]) / 4 : v);
+  Object.assign(t, { sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: span36(t.ty) });
+}
+// wingspan over that of the airliner in the scene, 36 m
+function span36(ty) {
+  const m = [[/^A38/, 80], [/^(B74|A35|B77|A34)/, 64], [/^(B78|A33|MD11|DC10)/, 60], [/^(B76|A30|A31[0]|C17)/, 48], [/^(CRJ|E1[347])/, 26], [/^(E19|E29|E75|DH8|AT[47])/, 29], [/^(A|B[37]|BCS|MD)/, 36], [/^(GL|G[56]|F[279]|C68|C7|CL|FA)/, 24], [/^(C[1-4]|P[1-4A]|SR|BE|DA|M20|R[24]|H|EC|AS)/, 12]].find(([r]) => r.test(ty || ''));
+  return (m ? m[1] : 34) / 36;
+}
+const spline = (a, i, u) => { const n = a.length - 1, p1 = a[i], p2 = a[Math.min(n, i + 1)], p0 = i ? a[i - 1] : 2 * p1 - p2, p3 = i + 2 <= n ? a[i + 2] : 2 * p2 - p1; return p1 + u / 2 * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); };
+function where(t, s) {                                      // scene position at s seconds into the hour, never below the ground
+  const u = clamp((s - t.begin) / t.step, 0, t.n - 1), i = Math.min(t.n - 1, Math.floor(u)), w = u - i, x = spline(t.sx, i, w), z = spline(t.sz, i, w);
+  return { t: s, x, y: Math.max(spline(t.sy, i, w), groundAt(G, x, z) + 5 * t.size, 5 * t.size), z };
+}
+function others() {
+  const out = [];
+  for (const t of hour.tracks) {
+    if (t === plane.t || T < t.begin || T > t.end) continue;
+    const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > 45000) continue;
+    const j = Math.floor((T - t.begin) / t.step), e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
+    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size }); continue; }
+    t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
+    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, j });
+  }
+  const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
+  return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
+}
+let lastAt = { x: 0, z: 0 };
+
+// The forecast in force now, checked against the path flown: near is that path's closest point, miss the distance in nm.
+function refresh() {
+  const t = plane.t; let cut = null;
+  for (const c of plane.forecasts.keys()) if (c <= T && T < c + 60) cut = c;
+  const key = `${cut ?? 'x' + Math.floor(T / 60)}${compare}`;
+  if (shown?.key === key && shown.plane === plane) return;
+  const from = Math.max(t.begin, (cut ?? Math.floor(T / 60) * 60) - 30), to = Math.min(t.end, (cut ?? T) + LEAD[4]), actual = [];
+  for (let s = from; s < to; s++) actual.push(where(t, s));
+  actual.push(where(t, to)); if (actual.length < 2) actual.unshift(where(t, to - 1));
+  const predictions = [], add = (list, color) => list.forEach((q, k) => {
+    const x = q.x, z = q.z, ground = Math.max(0, groundAt(G, x, z)), heard = cut + LEAD[k] <= t.end + 1; let miss = Infinity, near = null;
+    if (heard) for (let i = 1; i < actual.length; i++) {
+      const a = actual[i - 1], b = actual[i]; if (b.t < cut) continue;
+      const ux = b.x - a.x, uz = b.z - a.z, f = clamp(((x - a.x) * ux + (z - a.z) * uz) / (ux * ux + uz * uz || 1), 0, 1), d = Math.hypot(x - a.x - ux * f, z - a.z - uz * f);
+      if (d < miss) { miss = d; near = { x: a.x + ux * f, y: a.y + (b.y - a.y) * f, z: a.z + uz * f }; }
+    }
+    predictions.push({ label: `${MIN[k]} min`, t: cut + LEAD[k], x, y: Math.max(q.alt, ground + 15), z, ground, near, miss: miss / NM, color });
+  });
+  if (cut !== null) { const f = plane.forecasts.get(cut); add(f.new); if (compare) add(f.old, VIOLET); }
+  shown = { key, plane, cut, actual, predictions };
+  scene.setFlight({ actual, predictions, scale: t.size });
+  $('tags').replaceChildren();
+  predictions.slice(0, 5).forEach((p, k) => {              // one label a time, with step 2,000's distance beside it when comparing
+    p.tag = tag('p', p.label, !p.near ? 'not tracked that long' : compare ? `${p.miss.toFixed(1)} nm off, step 2,000: ${predictions[k + 5].miss.toFixed(1)}` : `${p.miss.toFixed(1)} nm off the path`);
+  });
+  tip = tag('', '', ''); tip.hidden = true;
+  $('made').textContent = cut === null ? '' : ` at 1, 2, 5, 10 and 15 minutes, predicted at ${time12(cut)}`;
+}
+let tip = null;
+const tag = (c, text, more) => { const d = document.createElement('div'), s = document.createElement('small'); d.className = `t ${c}`; d.textContent = text; s.textContent = more; d.append(s); $('tags').append(d); return d; };
+const time12 = (s) => new Intl.DateTimeFormat('en-US', { timeZone: D.timezone, hour: 'numeric', minute: '2-digit' }).format(new Date((hour.start + s) * 1000)).replace(' AM', ' am').replace(' PM', ' pm').replace(/\u202f/g, ' ');
+
+/* ---------- choosing ---------- */
+let loading = 0;
+async function airport(region, wanted) {
+  const mine = ++loading;
+  $('airport').value = region; say(`Loading ${PLACES[region]}`);
+  try {
+    const [d, g] = await Promise.all([loadFlights(region), loadGround(region)]);
+    if (mine !== loading) return;
+    D = d; G = g;
+    scene.setPlace(g); g.photos.forEach((p) => p.close()); g.photos = null;
+    scene.setBuildings(g.buildings); g.buildings = null; scene.setLamps(g.lamps); g.lamps = null; scene.setStructures(g.structures);
+    const list = $('flight'); list.replaceChildren();
+    d.hours.forEach((h, n) => GROUPS.forEach((name) => {
+      const some = h.planes.filter((p) => p.group === name); if (!some.length) return;
+      const o = document.createElement('optgroup'); o.label = `${name}, ${h.label}`;
+      for (const p of some) o.append(new Option(p.t.ty ? `${p.name} (${p.t.ty})` : p.name, `${n}:${p.i}`));
+      list.append(o);
+    }));
+    const all = d.hours.flatMap((h, n) => h.planes.map((p) => [n, p]));
+    const first = all.find(([, p]) => p.name === wanted) || all.find(([, p]) => p.group === 'Arriving' && p.forecasts.size >= 15 && p.t.size >= 1 && p.t.ty) || all[0];
+    choose(first[0], first[1]); say('');
+  } catch (e) { if (mine === loading) say('The airport did not load. Check the connection, then reload the page.'); console.error(e); }
+}
+function choose(n, p, at) {
+  hour = D.hours[n]; plane = p; T = clamp(at ?? p.from, p.from, p.end); shown = null; camH = null; picked = null; span = 0;
+  lastAt = where(p.t, T);
+  $('flight').value = `${n}:${p.i}`; $('scrub').min = p.from; $('scrub').max = p.end; $('name').textContent = `${p.name}, ${PLACES[D.region]}`;
+  light();
+}
+function light() {                                          // the sun stands ahead of the aircraft, a little to one side
+  const a = where(plane.t, plane.from), b = where(plane.t, Math.min(plane.t.end, plane.from + 420)), ahead = Math.atan2(b.x - a.x, -(b.z - a.z));
+  scene.setLook({ ...LOOKS[look], sunAz: ahead + LOOKS[look].sunAz });
+  for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.l === look);
+}
+function next() {                                           // the flight is over: go on to the next one of its kind
+  const n = D.hours.indexOf(hour), same = hour.planes.filter((q) => q.group === plane.group), p = same[(same.indexOf(plane) + 1) % same.length];
+  choose(n, p);
+}
+for (const [k, v] of Object.entries(PLACES)) $('airport').append(new Option(v, k));
+$('airport').onchange = (e) => airport(e.target.value);
+$('flight').onchange = (e) => { const [n, i] = e.target.value.split(':').map(Number); choose(n, D.hours[n].planes.find((p) => p.i === i)); };
+$('looks').innerHTML = Object.entries(NAMES).map(([k, v]) => `<button data-l="${k}">${v}</button>`).join('');
+$('looks').onclick = (e) => { if (e.target.dataset.l) { look = e.target.dataset.l; if (plane) light(); } };
+const icon = () => { $('play').innerHTML = `<svg width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${playing ? 'M3 2h4v14H3zM11 2h4v14h-4z' : 'M4 1l12 8-12 8z'}"/></svg>`; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
+const toggle = () => { playing = !playing; icon(); };
+const pace = () => { $('speed').textContent = `${speed}x`; };
+const old = () => { $('old').setAttribute('aria-pressed', compare); $('oldkey').hidden = !compare; };
+icon(); pace(); old();
+$('play').onclick = toggle;
+$('scrub').oninput = (e) => { T = +e.target.value; camH = null; };
+$('speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; pace(); };
+$('old').onclick = () => { compare = !compare; old(); };
+$('reset').onclick = () => { yaw = lift = 0; zoom = 1; };
+$('map').onclick = () => { wide = !wide; };
+addEventListener('keydown', (e) => { if (e.code === 'Space' && !/BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
+
+/* ---------- the camera ---------- */
+const ptr = new Map(); let moved = 0, pinch = 0;
+canvas.onpointerdown = (e) => { if (!ptr.size) moved = 0; ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
+canvas.onpointermove = (e) => {
+  const o = ptr.get(e.pointerId); if (!o) return;
+  const dx = e.clientX - o[0], dy = e.clientY - o[1]; o[0] = e.clientX; o[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = clamp(zoom * pinch / d, .5, 8); pinch = d; }
+  else { yaw = wrap(yaw - dx * .006); lift = clamp(lift + dy * .004, -.28, 1.1); }
+};
+canvas.onpointerup = canvas.onpointercancel = (e) => {
+  ptr.delete(e.pointerId); pinch = 0; if (moved >= 8) return;
+  let best = 34; picked = null;                             // a tap on another aircraft names it
+  for (const o of traffic) { const s = scene.project(o.x, o.y, o.z), d = Math.hypot(s.x - e.offsetX, s.y - e.offsetY); if (s.visible && d < best) { best = d; picked = o.t; } }
+};
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .5, 8); }, { passive: false });
+
+/* ---------- labels and the round map ---------- */
+const hit = (q, x, y, w, h) => x < q[0] + q[2] + 6 && x + w + 6 > q[0] && y < q[1] + q[3] + 4 && y + h + 4 > q[1];
+function labels() {
+  const cw = canvas.clientWidth, put = [], top = $('map').getBoundingClientRect(), foot = $('bar').getBoundingClientRect().top + 30;
+  put.push([top.left, top.top, top.width, top.height]); const head = document.querySelector('header').getBoundingClientRect(); put.push([head.left, head.top, head.width, head.height]);
+  for (const { s, d } of shown.predictions.filter((p) => p.tag).map((p) => ({ s: scene.project(p.x, p.y, p.z), d: p.tag })).sort((a, b) => a.s.depth - b.s.depth)) {
+    d.hidden = !s.visible; if (!s.visible) continue;
+    const w = d.offsetWidth, h = d.offsetHeight; let x = s.x + 22, y = s.y - h / 2; if (x + w > cw - 10) x = s.x - 22 - w;
+    for (let k = 0; k < 6; k++) for (const q of put) if (hit(q, x, y, w, h)) y = q[1] - h - 6 > 8 ? q[1] - h - 6 : q[1] + q[3] + 6;
+    if (y + h > foot || y < 0 || put.some((q) => hit(q, x, y, w, h))) { d.hidden = true; continue; }
+    put.push([x, y, w, h]); d.style.transform = `translate(${x}px,${y}px)`;
+  }
+  const o = traffic.find((q) => q.t === picked), s = o && scene.project(o.x, o.y, o.z);
+  tip.hidden = !s?.visible;
+  if (!tip.hidden) { tip.firstChild.textContent = o.t.f || o.t.id.toUpperCase(); tip.lastChild.textContent = `${feet(o.y)} ft`; tip.style.transform = `translate(${Math.min(s.x + 14, cw - tip.offsetWidth - 10)}px,${s.y - 50}px)`; }
+}
+const feet = (m) => (Math.round(m / FT / 100) * 100).toLocaleString('en-US');
+function map(p, dt) {                                       // the way flown is up; the whole forecast fits unless tapped
+  const c = $('map').firstChild, d = Math.min(2, devicePixelRatio || 1), s = Math.round(c.clientWidth * d); if (!s) return; if (c.width !== s) c.width = c.height = s;
+  let reach = 7000;
+  if (wide) for (const q of [...shown.predictions, shown.actual[shown.actual.length - 1]]) {
+    const x = q.x - p.x, z = q.z - p.z, up = x * Math.sin(p.heading) - z * Math.cos(p.heading), side = x * Math.cos(p.heading) + z * Math.sin(p.heading);
+    // smallest circle (centre 0.32 of its radius ahead of the aircraft) that holds the point, with a margin
+    const k = 1 - .32 * .32, r2 = up * up + side * side; reach = Math.max(reach, 1.12 * (-.32 * up + Math.sqrt(.1024 * up * up + k * r2)) / k);
+  }
+  reach = Math.min(reach, 95000); span = span ? span + (reach - span) * Math.min(1, dt * 3 + (still ? 1 : 0)) : reach;
+  const g = c.getContext('2d'), k = s / 2 / span, u = d / k;
+  g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#263a62'; g.fillRect(0, 0, s, s); g.translate(s / 2, s * .66); g.rotate(-p.heading); g.scale(k, k); g.translate(-p.x, -p.z);
+  for (const m of G.map) g.drawImage(m.canvas, ...m.box, m.box[2]);
+  g.lineWidth = 2.5 * u; g.strokeStyle = '#fff'; g.lineJoin = 'round'; g.beginPath(); shown.actual.forEach((q, i) => { if (q.t < T || i % 4 && i < shown.actual.length - 1) return; g.lineTo(q.x, q.z); }); g.stroke();
+  g.fillStyle = '#dff3ff'; for (const o of traffic) { g.beginPath(); g.arc(o.x, o.z, 1.8 * u, 0, 7); g.fill(); }
+  for (const o of [...shown.predictions].reverse()) {
+    g.strokeStyle = g.fillStyle = o.color ? '#b39dff' : '#ff3db0'; g.lineWidth = 2 * u;
+    if (o.near) { g.beginPath(); g.moveTo(o.near.x, o.near.z); g.lineTo(o.x, o.z); g.stroke(); }
+    g.beginPath(); g.arc(o.x, o.z, (o.color ? 3.4 : 4.4) * u, 0, 7); g.fill(); g.strokeStyle = '#1b1428'; g.lineWidth = 1.5 * u; g.stroke();
+  }
+  g.translate(p.x, p.z); g.rotate(p.heading); g.scale(u, u); g.fillStyle = '#fff'; g.strokeStyle = '#1b1428'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(0, -9); g.lineTo(7, 8); g.lineTo(0, 4); g.lineTo(-7, 8); g.closePath(); g.fill(); g.stroke();
+}
+
+/* ---------- each frame ---------- */
+function draw(dt) {
+  refresh();
+  const p = sampleTrack(shown.actual, T), k = plane.t.size; lastAt = p; traffic = others();
+  if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
+  const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, R = Math.max(26, (tall ? 118 : 92) * k) * zoom, el = .33 + lift, f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * R / zoom * Math.max(0, 1 - Math.abs(lift));
+  const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; eye[1] = Math.max(eye[1], groundAt(G, eye[0], eye[2]) + 10, 10);
+  scene.render({ time: T, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 9 * k * zoom, p.z + f[1] * ahead], traffic,
+    boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
+    lights: LOOKS[look].lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
+  labels(); map(p, dt);
+  $('reset').hidden = !yaw && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
+  $('now').textContent = `${feet(p.y)} ft, ${Math.round(p.speed * 1.944 / 5) * 5} kt`;
+}
+let last = 0, slow = 0, count = 0;
+function frame(ms) {
+  if (stopped) return;
+  requestAnimationFrame(frame);
+  const raw = (ms - last) / 1000, dt = Math.min(.1, raw); last = ms;
+  if (!plane) return;
+  if (raw < .5 && ++count && (slow += raw) && count === 40) {      // keep the motion smooth on slower machines
+    const f = slow / 40; slow = count = 0;
+    if (f > .03) scene.scale *= .85; else if (f < .0175 && scene.scale < 1) scene.scale *= 1.05;
+  }
+  if (!still) clock += dt;
+  if (playing) { T += dt * speed; if (T >= plane.end) next(); }
+  draw(dt);
+}
+window.view = { get state() { return { T, plane: plane?.name, region: D?.region, shown, traffic: traffic.length, drawn: scene.drawn, scale: scene.scale, error: scene.gl.getError() }; },
+  set(o) { playing = false; icon(); if (o.scale) scene.scale = o.scale; if (o.t !== undefined) T = clamp(o.t < 1 ? plane.from + o.t * (plane.end - plane.from) : o.t, plane.from, plane.end); if (o.look) { look = o.look; light(); } yaw = o.yaw ?? yaw; lift = o.lift ?? lift; zoom = o.zoom ?? zoom; camH = null; span = 0; draw(0); } };
+airport(PLACES[query.get('airport')] ? query.get('airport') : 'sea', query.get('flight'));
+requestAnimationFrame(frame);
