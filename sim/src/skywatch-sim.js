@@ -170,7 +170,7 @@
   const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
   const scores = AHEAD.map(m => {
     const li = document.createElement('li');
-    li.append(`${m} min ago`, document.createElement('b'), document.createElement('small'));
+    li.append(`in ${m} min`, document.createElement('b'), document.createElement('small'));
     $('scores').append(li);
     return li;
   });
@@ -188,7 +188,7 @@
       text(li.children[0], known ? `${right ? '✓' : '✕'} ${o.nm.toFixed(1)} nm` : '–');
       const before = s.older?.find(q => q.minutes === m), checked = before && before.nm !== null;
       text(li.children[1], checked ? `${before.nm <= RIGHT_NM ? '✓' : '✕'} ${before.nm.toFixed(1)} nm` : '–');
-      li.title = known ? `The forecast made ${m} min earlier was ${o.nm.toFixed(1)} nm from the actual position: ${right ? 'right' : 'wrong'}` : 'No forecast for this flight was old enough to check';
+      li.title = known ? `The position predicted for ${m} min ahead is ${o.nm.toFixed(1)} nm from the path the aircraft flew (${right ? 'right' : 'wrong'}), and ${o.timed.toFixed(1)} nm from where it was at that minute` : 'The recording does not show where the aircraft was at that time';
     });
   }
 

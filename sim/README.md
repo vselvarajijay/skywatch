@@ -11,8 +11,7 @@ Each view draws the path the aircraft flew in white and the positions
 - **Compare step 2,000** adds, in violet, what the first public weights predicted for the same moment.
 - Click the name of a small view to make it the large one. Drag to look around or to move the map, scroll to zoom,
   double-click to reset.
-- Under the views, each forecast that has come due is marked right (within 3 nm) or wrong. In the top-down view,
-  the ring shows where the forecast made that many minutes ago put the aircraft, with a dotted line to where it was.
+- Under the views, each predicted position is marked right (within 3 nm) or wrong by its distance to the closest point of the path the aircraft flew.
 - Space plays or pauses; the arrow keys step 30 seconds.
 
 ## What it shows
