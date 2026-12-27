@@ -397,8 +397,8 @@ for (const [label, keys] of [['Held out: never trained on', Object.keys(PLACES).
   for (const k of keys) o.append(new Option(PLACES[k], k));
   $('airport').append(o);
 }
-$('airport').onchange = (e) => airport(e.target.value);
-$('flight').onchange = (e) => { const [n, i] = e.target.value.split(':').map(Number); choose(n, D.hours[n].planes.find((p) => p.i === i)); };
+$('airport').onchange = (e) => { e.target.blur(); film('follow'); airport(e.target.value); };
+$('flight').onchange = (e) => { e.target.blur(); const [n, i] = e.target.value.split(':').map(Number); choose(n, D.hours[n].planes.find((p) => p.i === i)); };
 $('looks').innerHTML = Object.entries(NAMES).map(([k, v]) => `<button data-l="${k}">${v}</button>`).join('');
 $('looks').onclick = (e) => { if (e.target.dataset.l) { look = e.target.dataset.l; if (plane) light(); } };
 const icon = () => { $('play').innerHTML = `<svg width="18" height="18" fill="currentColor" aria-hidden="true"><path d="${playing ? 'M3 2h4v14H3zM11 2h4v14h-4z' : 'M4 1l12 8-12 8z'}"/></svg>`; $('play').setAttribute('aria-label', playing ? 'Pause' : 'Play'); };
@@ -438,11 +438,68 @@ fold(innerWidth > 700 && innerHeight > 680);                // small screens sta
 new ResizeObserver(() => document.body.style.setProperty('--bar', `${$('bar').offsetHeight}px`)).observe($('bar'));
 
 /* ---------- the camera ---------- */
-const ptr = new Map(); let moved = 0, pinch = 0;
+/* The camera. Follow: pinned to the aircraft. Watch: stays where it is and turns to keep the aircraft in view. Fly: goes
+   anywhere, and stays there. cam is where it is and where it looks: heading, and tilt above the horizon. */
+const CAMERAS = { follow: 'Follow', watch: 'Watch', fly: 'Fly' }, touch = matchMedia('(pointer: coarse)').matches;
+const HOW = { watch: 'The camera stays here and turns with the aircraft. ', fly: 'The camera stays where you leave it. Drag to look around. ' };
+const MOVES = touch ? 'Pinch to go forward or back, slide two fingers to move.' : 'W A S D or arrows to move, E and Q for up and down, Shift to go faster, scroll to go forward.';
+const cam = { x: 0, y: 0, z: 0, h: 0, tilt: 0, clear: 100 }, held = new Set(), glide = [0, 0, 0]; let mode = 'follow';
+const KEYS = { KeyW: [0, 0, 1], ArrowUp: [0, 0, 1], KeyS: [0, 0, -1], ArrowDown: [0, 0, -1], KeyA: [-1, 0, 0], ArrowLeft: [-1, 0, 0], KeyD: [1, 0, 0], ArrowRight: [1, 0, 0], KeyE: [0, 1, 0], KeyQ: [0, -1, 0] };
+function film(m) {
+  mode = m; glide.fill(0); for (const b of $('cameras').children) b.setAttribute('aria-pressed', b.dataset.m === m);
+  $('how').hidden = m === 'follow'; $('how').textContent = m === 'follow' ? '' : HOW[m] + MOVES;
+}
+$('cameras').innerHTML = Object.entries(CAMERAS).map(([k, v]) => `<button data-m="${k}">${v}</button>`).join('');
+$('cameras').onclick = (e) => { if (e.target.dataset.m) film(e.target.dataset.m); }; film('follow');
+addEventListener('keydown', (e) => {
+  if (e.key === 'Shift') held.add('Shift');
+  if (!KEYS[e.code] || !plane || e.ctrlKey || e.metaKey || e.altKey || e.target.tagName === 'SELECT' || (e.target.tagName === 'INPUT' && e.code.startsWith('Arrow'))) return;
+  e.preventDefault(); held.add(e.code); if (mode === 'follow') film('fly');
+});
+addEventListener('keyup', (e) => held.delete(e.key === 'Shift' ? 'Shift' : e.code));
+addEventListener('blur', () => held.clear());
+// Moves the camera in metres: to its right, straight up, and the way it looks. It stays above the ground and near the map.
+function go(right, up, on) {
+  const c = Math.cos(cam.tilt), s = Math.sin(cam.h), k = Math.cos(cam.h);
+  cam.x = clamp(cam.x + s * c * on + k * right, -200000, 200000); cam.z = clamp(cam.z - k * c * on + s * right, -200000, 200000);
+  const floor = Math.max(0, groundAt(G, cam.x, cam.z)); cam.y = clamp(cam.y + Math.sin(cam.tilt) * on + up, floor + 2.5, FARTHEST); cam.clear = cam.y - floor;
+}
+const stride = () => clamp(cam.clear * .8, 40, 30000);      // metres a second: slow near the ground, fast from high up
+function roam(dt, p) {
+  const want = [0, 0, 0]; for (const k of held) if (KEYS[k]) KEYS[k].forEach((v, i) => { want[i] += v; });
+  const v = stride() * (held.has('Shift') ? 4 : 1), ease = 1 - Math.exp(-dt * 7); want.forEach((w, i) => { glide[i] += (clamp(w, -1, 1) * v - glide[i]) * ease; if (!w && Math.abs(glide[i]) < .05) glide[i] = 0; });
+  go(...glide.map((g) => g * dt));
+  if (mode === 'watch') { const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z; cam.h = Math.atan2(dx, -dz); cam.tilt = clamp(Math.atan2(dy, Math.hypot(dx, dz)), -1.5, 1.5); }
+}
+// The followed aircraft's details, on it, or at the edge of the screen with an arrow toward it. A tap turns the camera to it.
+function pin(p) {
+  const el = $('pin'); el.hidden = mode === 'follow'; if (el.hidden) return;
+  const dx = p.x - cam.x, dy = p.y - cam.y, dz = p.z - cam.z, sh = Math.sin(cam.h), ch = Math.cos(cam.h), st = Math.sin(cam.tilt), ct = Math.cos(cam.tilt);
+  const flat = sh * dx - ch * dz, right = ch * dx + sh * dz, on = flat * ct + dy * st, up = dy * ct - flat * st;
+  const w = canvas.clientWidth, h = canvas.clientHeight, half = el.offsetWidth / 2 + 14, s = scene.project(p.x, p.y, p.z);
+  const top = Math.min(h * .4, Math.max($('map').getBoundingClientRect().bottom, document.querySelector('header').getBoundingClientRect().bottom) + 34), foot = Math.max(top + 40, $('bar').getBoundingClientRect().top + 10);
+  let x = s.x, y = s.y - 40, arrow = '';
+  if (!(on > 0 && s.visible && s.y < foot)) {
+    const cx = w / 2, cy = (top + foot) / 2, n = Math.hypot(right, up) || 1, a = right / n, b = -up / n, k = Math.min((cx - half) / Math.max(1e-3, Math.abs(a)), (foot - top) / 2 / Math.max(1e-3, Math.abs(b)));
+    x = cx + a * k; y = cy + b * k; arrow = `${Math.atan2(a, -b)}rad`;
+  }
+  $('pin-arrow').hidden = !arrow; $('pin-arrow').style.transform = `rotate(${arrow || '0rad'})`;
+  $('pin-name').textContent = plane.name; $('pin-more').textContent = `${feet(p.y)} ft, ${Math.round(p.speed * 1.944 / 5) * 5} kt, ${(Math.hypot(dx, dy, dz) / NM).toFixed(1)} nm away`;
+  el.style.transform = `translate(${clamp(x, half, w - half).toFixed(1)}px,${Math.max(30, y).toFixed(1)}px) translate(-50%,-50%)`;
+}
+$('pin').onclick = () => { if (!plane) return; const p = sampleTrack(shown.actual, T), dx = p.x - cam.x, dz = p.z - cam.z; cam.h = Math.atan2(dx, -dz); cam.tilt = clamp(Math.atan2(p.y - cam.y, Math.hypot(dx, dz)), -1.5, 1.5); };
+const ptr = new Map(); let moved = 0, pinch = 0, middle = null;
 canvas.onpointerdown = (e) => { if (!ptr.size) moved = 0; ptr.set(e.pointerId, [e.clientX, e.clientY]); canvas.setPointerCapture(e.pointerId); };
 canvas.onpointermove = (e) => {
   const o = ptr.get(e.pointerId); if (!o) return;
   const dx = e.clientX - o[0], dy = e.clientY - o[1]; o[0] = e.clientX; o[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (mode !== 'follow') {
+    if (ptr.size === 2) {
+      const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], k = stride() * .004;
+      if (pinch) go((middle[0] - m[0]) * k, (m[1] - middle[1]) * k, (d - pinch) * k * 1.5); pinch = d; middle = m;
+    } else if (ptr.size === 1) { if (mode === 'watch' && moved >= 8) film('fly'); if (mode === 'fly') { cam.h = wrap(cam.h - dx * .003); cam.tilt = clamp(cam.tilt + dy * .003, -1.5, 1.5); } }
+    return;
+  }
   if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = zoomed(zoom * pinch / d); pinch = d; }
   else { yaw = wrap(yaw - dx * .006); lift = clamp(lift + dy * .005, -1.8, 1.17); }
 };
@@ -451,7 +508,7 @@ canvas.onpointerup = canvas.onpointercancel = (e) => {
   let best = 34; picked = null;                             // a tap on another aircraft names it
   for (const o of traffic) { const s = scene.project(o.x, o.y, o.z), d = Math.hypot(s.x - e.offsetX, s.y - e.offsetY); if (s.visible && d < best) { best = d; picked = o.t; } }
 };
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = zoomed(zoom * Math.exp(e.deltaY * .0014)); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (mode !== 'follow') { if (plane) go(0, 0, -clamp(e.deltaY, -200, 200) * stride() * .002); return; } zoom = zoomed(zoom * Math.exp(e.deltaY * .0014)); }, { passive: false });
 
 /* ---------- labels and the round map ---------- */
 const hit = (q, x, y, w, h) => x < q[0] + q[2] + 6 && x + w + 6 > q[0] && y < q[1] + q[3] + 4 && y + h + 4 > q[1];
@@ -459,6 +516,7 @@ function labels() {
   const cw = canvas.clientWidth, put = [], top = $('map').getBoundingClientRect(), foot = $('bar').getBoundingClientRect().top + 30;
   put.push([top.left, top.top, top.width, top.height]); const head = document.querySelector('header').getBoundingClientRect(); put.push([head.left, head.top, head.width, head.height]);
   const box = $('stats').getBoundingClientRect(); put.push([box.left, box.top, box.width, box.height]);
+  if (mode !== 'follow') { const b = $('pin').getBoundingClientRect(); put.push([b.left, b.top, b.width, b.height]); }
   for (const { s, d } of shown.predictions.filter((p) => p.tag).map((p) => ({ s: scene.project(p.x, p.y, p.z), d: p.tag })).sort((a, b) => a.s.depth - b.s.depth)) {
     d.hidden = !s.visible; if (!s.visible) continue;
     const w = d.offsetWidth, h = d.offsetHeight; let x = s.x + 22, y = s.y - h / 2; if (x + w > cw - 10) x = s.x - 22 - w;
@@ -504,21 +562,28 @@ function map(p, dt) {                                       // the way flown is 
 const base = () => Math.max(26, (canvas.clientHeight > canvas.clientWidth ? 118 : 92) * (plane?.t.size || 1));      // the camera's distance at zoom 1
 function draw(dt) {
   refresh(); if (look === 'actual' && Math.abs(T - lit) > 5) { lit = T; light(); }
-  const p = sampleTrack(shown.actual, T), k = plane.t.size; lastAt = p; traffic = others();
+  const p = sampleTrack(shown.actual, T), k = plane.t.size; if (mode !== 'follow') roam(dt, p); lastAt = mode === 'follow' ? p : cam; traffic = others();
   if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
   const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, full = base() * zoom,
     room = Math.max(0, p.y - Math.max(0, groundAt(G, p.x, p.z)) - 2.5), el = Math.max(.33 + lift, -Math.asin(Math.min(1, room / base() * 2))),
     R = el < 0 ? Math.min(full, Math.max(base() * .5, room / Math.sin(-el))) : full,      // from below, no farther than the ground
     f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * Math.min(R, base()) * Math.max(0, 1 - Math.abs(lift));
-  const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; 
-  const floor = Math.max(0, groundAt(G, eye[0], eye[2])); eye[1] = Math.max(eye[1], floor + clamp(2.5 + el * 25, 2.5, 10)); range = R;
+  let eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)], target = [p.x + f[0] * ahead, p.y + 5 * k * R / base(), p.z + f[1] * ahead];
+  let floor = Math.max(0, groundAt(G, eye[0], eye[2])); eye[1] = Math.max(eye[1], floor + clamp(2.5 + el * 25, 2.5, 10)); range = R;
+  if (mode === 'follow') {                                  // flying off starts from here
+    const v = target.map((q, i) => q - eye[i]); Object.assign(cam, { x: eye[0], y: eye[1], z: eye[2], clear: eye[1] - floor, h: Math.atan2(v[0], -v[2]), tilt: clamp(Math.atan2(v[1], Math.hypot(v[0], v[2])), -1.5, 1.5) });
+  } else {
+    const c = Math.cos(cam.tilt); eye = [cam.x, cam.y, cam.z]; floor = cam.y - cam.clear; range = cam.clear * 3;
+    target = [cam.x + Math.sin(cam.h) * c * 100, cam.y + Math.sin(cam.tilt) * 100, cam.z - Math.cos(cam.h) * c * 100];
+  }
+  const close = Math.min(...[p, ...traffic].map((o) => Math.hypot(o.x - eye[0], o.y - eye[1], o.z - eye[2])));
   const q = sampleTrack(shown.actual, T + 1.5), r = sampleTrack(shown.actual, T - .5), fly = p.speed > 30 ? .5 : 0;
   const own = crew(plane.t, p, p.speed > 1, fly ? p.roll : 0, (q.roll - r.roll) * fly, (q.pitch - r.pitch) * fly, p.speed > 5 ? wrap(q.heading - r.heading) / 2 : 0);
-  scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, range: R, clear: eye[1] - floor, target: [p.x + f[0] * ahead, p.y + 5 * k * R / base(), p.z + f[1] * ahead], traffic,
-    boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
+  scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, range, close, clear: eye[1] - floor, target, traffic,
+    boats: G.boats.filter((b) => Math.hypot(b.x - lastAt.x, b.z - lastAt.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
     lights: scene.look.lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
-  labels(); map(p, dt);
-  $('reset').hidden = yaw === HOME && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
+  pin(p); labels(); map(p, dt);
+  $('reset').hidden = mode !== 'follow' || yaw === HOME && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
   $('now').textContent = `${feet(p.y)} ft, ${Math.round(p.speed * 1.944 / 5) * 5} kt`;
 }
 let last = 0, slow = 0, count = 0, lit = 0;
@@ -536,6 +601,6 @@ function frame(ms) {
   draw(dt);
 }
 window.view = { get state() { return { T, plane: plane?.name, region: D?.region, shown, traffic: traffic.length, drawn: scene.drawn, scale: scene.scale, error: scene.gl.getError() }; },
-  set(o) { playing = false; icon(); if (o.scale) scene.scale = o.scale; if (o.t !== undefined) T = clamp(o.t < 1 ? plane.from + o.t * (plane.end - plane.from) : o.t, plane.from, plane.end); if (o.look) { look = o.look; light(); } yaw = o.yaw ?? yaw; lift = o.lift ?? lift; zoom = o.zoom ?? zoom; camH = null; span = 0; draw(0); } };
+  set(o) { playing = false; icon(); if (o.scale) scene.scale = o.scale; if (o.t !== undefined) T = clamp(o.t < 1 ? plane.from + o.t * (plane.end - plane.from) : o.t, plane.from, plane.end); if (o.look) { look = o.look; light(); } yaw = o.yaw ?? yaw; lift = o.lift ?? lift; zoom = o.zoom ?? zoom; if (o.mode) film(o.mode); if (o.cam) { Object.assign(cam, o.cam); go(0, 0, 0); } camH = null; span = 0; draw(0); } };
 airport(PLACES[query.get('airport')] ? query.get('airport') : 'sea', query.get('flight'));
 requestAnimationFrame(frame);

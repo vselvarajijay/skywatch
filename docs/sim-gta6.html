@@ -14,6 +14,7 @@
 <body>
 <canvas id="c" aria-label="Chase view of an aircraft over real terrain, with the path it flew in white and predicted positions in magenta"></canvas>
 <div id="tags"></div>
+<button id="pin" hidden title="Turn the camera to this aircraft"><svg id="pin-arrow" width="16" height="16" fill="currentColor" aria-hidden="true"><path d="M8 1l6 13-6-4-6 4z"/></svg><span><b id="pin-name"></b><small id="pin-more"></small></span></button>
 <header>
   <h1 id="name">Skywatch-1</h1>
   <p id="now"></p>
@@ -31,6 +32,7 @@
   </div>
 </section>
 <div id="bar">
+  <p id="how" role="status" hidden></p>
   <button id="play" aria-label="Pause"></button><span id="time"></span>
   <div id="track"><input id="scrub" type="range" step="1" aria-label="Time in the flight"></div>
   <button id="speed" aria-label="Playback speed"></button>
@@ -39,6 +41,7 @@
     <select id="flight" aria-label="Flight"></select>
     <button id="old" aria-pressed="false">Compare step 2,000</button>
   </div>
+  <div id="cameras" role="group" aria-label="Camera"></div>
   <div id="looks" role="group" aria-label="Light"></div>
   <p id="credit">Actual light puts the sun where it was at the recorded time; the clouds and the other lights are looks. Flights: adsb.lol. Imagery: USGS. Terrain: Mapzen. Buildings and roads: &copy; OpenStreetMap contributors, Overture Maps. Airline names and logos belong to the airlines.</p>
 </div>

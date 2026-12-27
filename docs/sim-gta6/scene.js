@@ -396,7 +396,7 @@ export function createFlightScene(canvas, opts = {}) {
     const cw = canvas.clientWidth, ch = canvas.clientHeight, fov = f.fov || .9, clock = f.clock ?? f.time;
     const plane = f.ownship || (flight.actual.length ? { ...sampleTrack(flight.actual, f.time), scale: flight.scale } : null), up = [0,1,0];
     if (plane && !f.ownship) { plane.ty = flight.ty; plane.crew = f.crew; if (f.crew) { plane.pitch += f.crew.nose - .035; if (f.crew.on) plane.roll = 0; } }
-    const z = norm([0,1,2].map(i => f.eye[i] - f.target[i])), x = norm(cross(up, z)), y = cross(z, x), range = f.range || 0, clear = f.clear ?? 10, n = clear < 40 ? Math.min(8, clear * .8) : Math.max(8, Math.min(range * .02, clear * .2)), fr = Math.max(200000, range * 3), t = 1 / Math.tan(fov / 2);
+    const z = norm([0,1,2].map(i => f.eye[i] - f.target[i])), x = norm(cross(up, z)), y = cross(z, x), range = f.range || 0, clear = f.clear ?? 10, n = clear < 40 ? Math.min(8, clear * .8) : Math.max(8, Math.min(range * .02, clear * .2, (f.close ?? 1e9) * .3)), fr = Math.max(200000, range * 3), t = 1 / Math.tan(fov / 2);
     const V = F([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,f.eye),-dot(y,f.eye),-dot(z,f.eye),1]);
     const Pj = F([t*ch/cw,0,0,0, 0,t,0,0, 0,0,(fr+n)/(n-fr),-1, 0,0,2*fr*n/(n-fr),0]); VP = mul(Pj, V);
     const a = cw / ch / t, b = 1 / t, inv = F([x[0]*a,x[1]*a,x[2]*a,0, y[0]*b,y[1]*b,y[2]*b,0, 0,0,0,0, f.eye[0]-z[0],f.eye[1]-z[1],f.eye[2]-z[2],1]);
