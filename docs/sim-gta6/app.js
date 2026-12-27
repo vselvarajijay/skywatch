@@ -4,6 +4,7 @@
    same time, marked on the path flown.
    Flights: ../assets/replay (scripts/build_replay.py). Ground: ../assets/scenery (scripts/build_scenery.py). */
 import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
+import { atlas, livery, COLUMNS, ROWS } from './liveries.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
@@ -23,8 +24,10 @@ try { scene = createFlightScene(canvas, { skySize: small ? 1024 : 2048, reach: s
 catch (e) { say('This view needs WebGL 2 with HDR colour. Try a current desktop or phone browser.'); throw e; }
 canvas.addEventListener('webglcontextlost', () => { stopped = true; say('The graphics driver stopped this view. Reload the page to start again.'); });
 
+const liveries = atlas(), HOME = .32;                        // the camera starts a little to one side, so that the tail shows
+scene.setLiveries({ canvas: liveries.canvas, columns: COLUMNS, rows: ROWS });
 let D = null, G = null, hour = null, plane = null, T = 0, clock = 0, playing = !still, speed = 4, look = NAMES[query.get('look')] ? query.get('look') : 'golden';
-let yaw = 0, lift = 0, zoom = 1, camH = null, picked = null, traffic = [], shown = null, compare = query.has('compare'), wide = true, span = 0, stopped = false;
+let yaw = HOME, lift = 0, zoom = 1, camH = null, picked = null, traffic = [], shown = null, compare = query.has('compare'), wide = true, span = 0, stopped = false;
 
 /* ---------- the ground ---------- */
 const get = async (path, as) => { const r = await fetch(new URL(`../assets/${path}`, import.meta.url)); if (!r.ok) throw new Error(`${path}: ${r.status}`); return r[as](); };
@@ -241,7 +244,7 @@ function prepare(t, step) {                                 // every sample on t
     if (j) { const b = t.t[j - 1] - k0; for (let q = b + 1; q < k; q++) for (const a of [x, z, raw]) a[q] = a[b] + (a[k] - a[b]) * (q - b) / (k - b); }
   }
   const y = raw.map((v, i) => i && i < n - 1 ? (raw[i - 1] + 2 * v + raw[i + 1]) / 4 : v);
-  Object.assign(t, { sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: span36(t.ty) });
+  Object.assign(t, { sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: span36(t.ty), paint: liveries.paint[livery(t.f, t.id, t.ty)] });
 }
 // wingspan over that of the airliner in the scene, 36 m
 function span36(ty) {
@@ -258,10 +261,10 @@ function others() {
   for (const t of hour.tracks) {
     if (t === plane.t || T < t.begin || T > t.end) continue;
     const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > 45000) continue;
-    const j = Math.floor((T - t.begin) / t.step), e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
-    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size }); continue; }
+    const e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
+    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, paint: t.paint }); continue; }
     t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
-    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, j });
+    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, paint: t.paint });
   }
   const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
   return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
@@ -285,7 +288,7 @@ function refresh() {
   });
   if (cut !== null) { const f = plane.forecasts.get(cut); add(f.new); if (compare) add(f.old, VIOLET); }
   shown = { key, plane, cut, actual, predictions };
-  scene.setFlight({ actual, predictions, scale: t.size });
+  scene.setFlight({ actual, predictions, scale: t.size, paint: t.paint });
   $('tags').replaceChildren();
   predictions.slice(0, 5).forEach((p, k) => {              // one label a time, with step 2,000's distance beside it when comparing
     p.tag = tag('p', p.label, !p.near ? 'not tracked that long' : compare ? `${p.miss.toFixed(1)} nm off, step 2,000: ${predictions[k + 5].miss.toFixed(1)}` : `${p.miss.toFixed(1)} nm off`);
@@ -354,7 +357,7 @@ $('play').onclick = toggle;
 $('scrub').oninput = (e) => { T = +e.target.value; camH = null; };
 $('speed').onclick = () => { speed = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length]; pace(); };
 $('old').onclick = () => { compare = !compare; old(); };
-$('reset').onclick = () => { yaw = lift = 0; zoom = 1; };
+$('reset').onclick = () => { yaw = HOME; lift = 0; zoom = 1; };
 $('map').onclick = () => { wide = !wide; };
 addEventListener('keydown', (e) => { if (e.code === 'Space' && !/BUTTON|SELECT/.test(e.target.tagName)) { e.preventDefault(); toggle(); } });
 
@@ -427,11 +430,11 @@ function draw(dt) {
   if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
   const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, R = Math.max(26, (tall ? 118 : 92) * k) * zoom, el = .33 + lift, f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * R / zoom * Math.max(0, 1 - Math.abs(lift));
   const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; eye[1] = Math.max(eye[1], groundAt(G, eye[0], eye[2]) + 10, 10);
-  scene.render({ time: T, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 9 * k * zoom, p.z + f[1] * ahead], traffic,
+  scene.render({ time: T, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 5 * k * zoom, p.z + f[1] * ahead], traffic,
     boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
     lights: LOOKS[look].lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
   labels(); map(p, dt);
-  $('reset').hidden = !yaw && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
+  $('reset').hidden = yaw === HOME && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
   $('now').textContent = `${feet(p.y)} ft, ${Math.round(p.speed * 1.944 / 5) * 5} kt`;
 }
 let last = 0, slow = 0, count = 0;

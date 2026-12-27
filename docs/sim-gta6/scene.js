@@ -11,7 +11,8 @@
    scene.setLamps(Float32Array);                         // 4 numbers each: x, y, z, class
    scene.setFlight({ actual: [{ t, x, y, z }], predictions: [{ label, t, x, y, z, near, miss, color }], scale });
    scene.setLook('golden' | 'dusk' | 'night' | 'day');
-   scene.render({ time, clock, eye, target, fov, traffic: [{ x, y, z, heading, scale }], lights, boats, cables });
+   scene.render({ time, clock, eye, target, fov, traffic: [{ x, y, z, heading, scale, paint }], lights, boats, cables });
+   scene.setLiveries({ canvas, columns, rows });         // airline drawings, see liveries.js; paint is one airline's entry
    scene.project(x, y, z);                               // CSS pixels, for HTML labels
 */
 export const LOOKS = {
@@ -191,18 +192,21 @@ void main(){w=p;N=n;l=vec3(s,abs(n.x)>abs(n.z)?1.:0.);k=vec4(b.x,b.y,0.,b.z);gl_
 
 const MESHV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in float m;uniform mat4 uM;out vec3 w,N,l;flat out float mt;
 void main(){l=p;mt=m;w=(uM*vec4(p,1)).xyz;N=mat3(uM)*n;gl_Position=uVP*vec4(w,1);}`;
-const MESHF = HEAD + COMMON + `in vec3 w,N,l;flat in float mt;out vec4 o;
+const MESHF = HEAD + COMMON + `in vec3 w,N,l;flat in float mt;out vec4 o;uniform sampler2D uLiv;uniform vec4 uCell,uRear;uniform vec3 uBody,uBelly,uEng;uniform vec2 uMark;
+/* the airline's drawings: a cell holds the fin, 10 by 7.6 m, above a strip with the name for the side */
+vec3 cell(vec2 u){u=clamp(u,.015,.985);return textureGrad(uLiv,uCell.xy+u*uCell.zw,dFdx(l.zy)*uCell.zw*vec2(.1,.11),dFdy(l.zy)*uCell.zw*vec2(.1,.11)).rgb;}
 void main(){vec3 V=normalize(uCam-w),n=normalize(N);if(dot(n,V)<0.)n=-n;
- vec3 c=vec3(.86);float ro=.28,f0=.045,em=0.;
- vec3 coral=vec3(.95,.16,.2),teal=vec3(0.,.34,.4);
- if(mt<.5){float a=atan(l.y,abs(l.x));
+ vec3 c=uBody;float ro=.28,f0=.045,em=0.;
+ if(mt<.5){
+  c=mix(c,uBelly,smoothstep(-.85,-.95,l.y));
+  if(uRear.a>.5&&l.z>7.)c=mix(c,uRear.rgb,smoothstep(3.6,3.7,l.z*.32+l.y*1.1));
+  vec2 t=vec2((l.z+14.)/9.,(1.72-l.y)/1.05);if(uMark.x>.5&&t.x>0.&&t.x<1.&&t.y>0.&&t.y<1.){if(l.x>0.)t.x=1.-t.x;c=cell(vec2(t.x,.8125+.1875*clamp(t.y,.08,.92)));}
   if(abs(l.y-.45)<.2&&l.z>-13.&&l.z<12.){float f=abs(fract(l.z/.62)-.5);if(f<.24){c=vec3(.03);ro=.08;em=uLights*.9;}}
-  if(l.z<-16.6&&l.z>-17.9&&l.y>.35){c=vec3(.02);ro=.05;}
-  float s=l.z*.32+l.y*1.1;if(l.z>7.){c=mix(c,teal,smoothstep(3.6,3.7,s));c=mix(c,coral,smoothstep(5.,5.1,s));}
-  if(l.y<-.9)c*=vec3(.62,.66,.72);}
- else if(mt<1.5){c=vec3(.6,.62,.65);ro=.36;float x=abs(l.x),te=x<6.2?1.9+x*.03:mix(2.,5.8,(x-6.2)/11.3);float ln=abs(l.z-(te-1.2));if(x>2.4&&x<16.5&&ln<.05)c*=.45;if(x>2.4&&l.z>te-1.2)c*=.93;}
+  if(l.z<-16.6&&l.z>-17.9&&l.y>.35){c=vec3(.02);ro=.05;}}
+ else if(mt<1.5){ro=.36;if(l.z<-3.&&abs(abs(l.x)-5.6)<1.35&&l.y<-.85){c=uEng;ro=.25;}
+  else{c=vec3(.6,.62,.65);float x=abs(l.x),te=x<6.2?1.9+x*.03:mix(2.,5.8,(x-6.2)/11.3);float ln=abs(l.z-(te-1.2));if(x>2.4&&x<16.5&&ln<.05)c*=.45;if(x>2.4&&l.z>te-1.2)c*=.93;}}
  else if(mt<2.5){c=vec3(.025);ro=.5;}
- else if(mt<3.5){c=teal;c=mix(c,coral,smoothstep(.0,.1,l.y*.8-(l.z-12.)*.55+.3));c=mix(c,vec3(1.,.55,.2),smoothstep(0.,.1,l.y*.8-(l.z-12.)*.55-1.7));}
+ else if(mt<3.5){float z=l.z;if(uMark.y>.5&&l.x>0.)z=2.*(13.3+(l.y-1.)*.62)-z;c=cell(vec2((z-9.5)/10.,clamp((8.4-l.y)/7.6,0.,.99)*.8125));}
  else if(mt<4.5){c=vec3(.75);ro=.18;f0=.6;}
  else c=vec3(.9,.88,.85);
  float a=ro*ro,nl=max(dot(n,uSun),0.),nv=clamp(dot(n,V),.05,1.);vec3 H=normalize(V+uSun);
@@ -379,7 +383,10 @@ export function createFlightScene(canvas, opts = {}) {
     T.hdr = tgt(W, H); for (let i = 1; i < 8 && (H >> i) > 6; i++) T.mips.push(tgt(Math.max(1, W >> i), Math.max(1, H >> i)));
   };
 
-  let VP = null, drawn = 0, photoOf = null;
+  let liv = null, cellSize = [1, 1], VP = null, drawn = 0;
+  const photoOf = im => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
+        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
   const project = (x, y, z) => { if (!VP) return { visible: false }; const m = VP, w = m[3]*x+m[7]*y+m[11]*z+m[15]; const a = (m[0]*x+m[4]*y+m[8]*z+m[12])/w, b = (m[1]*x+m[5]*y+m[9]*z+m[13])/w;
     return { x: (a*.5+.5)*canvas.clientWidth, y: (.5-b*.5)*canvas.clientHeight, depth: w, visible: w > 1 && Math.abs(a) < 1.02 && Math.abs(b) < 1.02 }; };
   const post = (pr, target, w, h) => { gl.bindFramebuffer(gl.FRAMEBUFFER, target); gl.viewport(0, 0, w, h); gl.useProgram(pr.p); };
@@ -419,14 +426,16 @@ export function createFlightScene(canvas, opts = {}) {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
     const boats = f.boats || [], traffic = f.traffic || [];
     if (boats.length) { use(P.wak); gl.bindVertexArray(wak.a); for (const o of boats) { set(P.wak, { uB: [o.x, o.z, o.heading, o.size] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
-    gl.disable(gl.BLEND); gl.depthMask(true); use(P.mesh);
+    gl.disable(gl.BLEND); gl.depthMask(true); use(P.mesh); tex(P.mesh, 'uLiv', 12, liv || skyT);
+    const paint = p => set(P.mesh, p ? { uCell: [...p.cell, ...cellSize], uBody: p.body, uBelly: p.belly, uEng: p.engine, uRear: p.rear, uMark: [p.name, p.flip] } : { uBody: [.86,.86,.86], uBelly: [.6,.6,.62], uEng: [.6,.62,.65], uRear: [0,0,0,0], uMark: [0,0] });
+    paint(null);
     gl.bindVertexArray(boat.a); for (const o of boats) { set(P.mesh, { uM: pose({ ...o, y: 0 }, o.size / 2) }); gl.drawElements(gl.TRIANGLES, boat.n, gl.UNSIGNED_INT, 0); }
     gl.bindVertexArray(jet.a); const S = [], L = [];
     const light = (p, c, s) => S.push(...p, s * px, ...c, 0);
     const strobe = (m, k, id) => { const on = ((clock * .9 + id * .37) % 1) < .07; light(at(m,-18,2.2,5.5), [5,.15,.1], 7*k); light(at(m,18,2.2,5.5), [.1,4,.8], 7*k); if (on) { light(at(m,-18,2.4,6), [5,5,5.6], 13*k); light(at(m,18,2.4,6), [5,5,5.6], 13*k); } };
-    traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > 45000) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0);
+    traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > 45000) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s); paint(o.paint); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0);
       strobe(m, .55, i + 1); S.push(o.x, o.y + s * 13 + 8, o.z, 4.5 * px, 1.1, 1.25, 1.35, 3); });
-    if (plane) { const m = pose(plane); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0); strobe(m, 1, 0); light(at(m,0,8.2,18), [2.5,2.2,2], 5);
+    if (plane) { const m = pose(plane); paint(flight.paint); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0); strobe(m, 1, 0); light(at(m,0,8.2,18), [2.5,2.2,2], 5);
       if (flight.actual.length && !f.ownship) for (const sx of [-18, 18]) { let q = at(m, sx, 2, 6.3); for (let i = 1; i < 9; i++) { const r = at(pose(sampleTrack(flight.actual, f.time - i*.09), flight.scale || 1), sx, 2, 6.3); if (f.time - i*.09 < flight.actual[0].t) break; L.push(...q, ...r, 1,1,1,.3, 1.2*px, 0, 1-(i-1)/8, 1-i/8); q = r; } } }
 
     gl.enable(gl.BLEND); gl.depthMask(false);
@@ -467,13 +476,11 @@ export function createFlightScene(canvas, opts = {}) {
       if (place) for (const t of [place.mid, place.far, place.glow, ...place.photos]) gl.deleteTexture(t);
       const box = ([x, z, size]) => [x, z, size, size];
       const ground = g => { const d = new Float32Array(g.n*g.n*2); for (let i = 0; i < g.n*g.n; i++) { d[i*2] = g.height[i]; d[i*2+1] = g.lake[i]; } return mkTex(g.n, g.n, f32 ? gl.RG32F : gl.RG16F, gl.RG, gl.FLOAT, d); };
-      photoOf = im => { const t = gl.createTexture(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.SRGB8_ALPHA8, gl.RGBA, gl.UNSIGNED_BYTE, im); gl.generateMipmap(gl.TEXTURE_2D);
-        for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-        if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8); return t; };
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
       place = { runways: p.runways, mid: ground(p.mid), far: ground(p.far), midBox: box(p.mid.box), farBox: box(p.far.box), nearBox: box(p.near), photos: p.photos.map(photoOf), glow: mkTex(p.glow.n, p.glow.n, gl.R8, gl.RED, gl.UNSIGNED_BYTE, p.glow.data, true) };
       gl.pixelStorei(gl.UNPACK_ALIGNMENT, 4);
     },
+    setLiveries({ canvas: c, columns, rows }) { liv = photoOf(c); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAX_LEVEL, 5); cellSize = [1/columns, 1/rows]; },
     setClose(i, { box, photo, glow }) {
       const c = close[i] ||= {}; if (box) c.box = [box[0], box[1], box[2], box[2]];
       if (photo) c.photo = photoOf(photo);
