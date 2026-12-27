@@ -1,8 +1,8 @@
 /* Airspace replay: a busy hour of traffic with Skywatch-1's forecasts. The model gives positions at 1, 2, 5, 10 and 15
    minutes, not a path, so the map draws spots and never joins them. Each minute brings a new forecast from the
    aircraft's real position. This is a recording, so every spot can be checked at once: teal dot if the aircraft
-   really flew within a tolerance in nautical miles of it, amber cross if not, with a line to the closest point of
-   the path it flew.
+   really was within a tolerance in nautical miles of it at that minute, amber cross if not, with a line to where it
+   was then, marked on the path it flew.
    Data: assets/replay/<region>.json, written by scripts/build_replay.py. Positions are in 10 m units east and
    north of the airport, altitudes in 100 ft. */
 (() => {
@@ -200,30 +200,44 @@ function draw() {
   }
 
   // the forecast, already checked: a spot at the chosen time, and at the nearer ones too for the aircraft in focus
-  const marks = [], off = (e) => e ? ` · ${(e.d / 1.852).toFixed(1)} nm` : '';
+  const marks = [], minutes = [], off = (e) => e ? ` · ${(e.d / 1.852).toFixed(1)} nm` : '';
   for (const f of fc) {
     const big = f.i === focus;
     if (sel >= 0 && !big) continue;                         // other aircraft around the one followed: only their paths
     for (let k = hz; k >= (big ? 0 : hz); k--) {
-      const X = sx(f.p[k][0]), Y = sy(f.p[k][1]), e = offPath(f, k, 'p'), v = status(f, k), color = v === 'hit' ? colors.good : v === 'miss' ? colors.miss : colors.soft;
+      const X = sx(f.p[k][0]), Y = sy(f.p[k][1]), e = miss(f, k, 'p'), v = status(f, k), color = v === 'hit' ? colors.good : v === 'miss' ? colors.miss : colors.soft;
       ctx.globalAlpha = dim(f.i);
       if (showStraight) { ctx.strokeStyle = colors.soft; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sx(f.s[k][0]), sy(f.s[k][1]), 3, 0, 7); ctx.stroke(); }
       if (showOld) {
         const r = big ? 4.2 : 2.7;
-        const eo = offPath(f, k, 'o');
+        const eo = miss(f, k, 'o');
         if (big && eo) { ctx.strokeStyle = colors.old; ctx.lineWidth = 1.5; line([f.o[k], eo.q]); ctx.stroke(); }
         ctx.fillStyle = colors.old; ctx.fillRect(sx(f.o[k][0]) - r, sy(f.o[k][1]) - r, 2 * r, 2 * r);
         if (big) marks.push([sx(f.o[k][0]) + 9, sy(f.o[k][1]) + 4, `${MIN[k]} min${off(eo)}`, colors.old]);
       }
-      if (e) {                                              // the error: to the closest point of the actual path
+      if (e) {                                              // the error: to where the aircraft was at that minute
         ctx.strokeStyle = color; ctx.lineWidth = big ? 2.2 : 1; line([f.p[k], e.q]); ctx.stroke();
+        if (big) minutes.push([e.q, MIN[k]]);
       }
       ctx.strokeStyle = ctx.fillStyle = color;
       if (v === 'miss') { const r = big ? 5 : 3.6; ctx.lineWidth = big ? 2.6 : 2; ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke(); }
       else spot(X, Y, big ? 5 : 3.4);
-      if (big) marks.unshift([X + 9, Y + 4, `${MIN[k]} min${off(e)}`, color]);
+      const dx = e ? sx(e.q[0]) - X : 0, clear = big && dx > -14 && dx < 40 && Math.abs(sy(e?.q[1] ?? 0) - Y) < 16 ? Math.max(9, dx + 13) : 9;      // past the minute's marker
+      if (big) marks.unshift([X + clear, Y + 4, `${MIN[k]} min${off(e)}`, color]);
     }
   }
+
+  // on the path flown, the minutes the lines lead to
+  const taken = [];
+  ctx.globalAlpha = 1; ctx.font = '700 10.5px "JetBrains Mono", monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const [q, m] of minutes.reverse()) {
+    const X = sx(q[0]), Y = sy(q[1]);
+    if (taken.some(([x, y]) => Math.hypot(x - X, y - Y) < 14)) continue;
+    taken.push([X, Y]);
+    ctx.fillStyle = colors.ink; ctx.strokeStyle = colors.bg; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(X, Y, 8, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = colors.bg; ctx.fillText(m, X, Y + 0.5);
+  }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
 
   // aircraft
   for (let i = 0; i < hour.tracks.length; i++) {
@@ -293,30 +307,13 @@ function next() {
   choose((same.find((q) => q.from > p.from && q.to > T + 300) || same[0]).i);
 }
 // whether the aircraft really was where the forecast put it at horizon k; 'gone' if it was not heard then
-function status(f, k) { const e = offPath(f, k, 'p'); return !e ? 'gone' : e.d <= tolKm() ? 'hit' : 'miss'; }
+function status(f, k) { const e = miss(f, k, 'p'); return !e ? 'gone' : e.d <= tolKm() ? 'hit' : 'miss'; }
 
-// The error shown on the map: from a predicted position to the closest point of the path the aircraft really flew,
-// from the forecast to the chosen time. Null if the aircraft was no longer heard at the predicted time.
-// set: 'p' the current weights, 'o' step 2,000.
-function offPath(f, k, set) {
-  if (!f.act[k]) return null;
-  if (f.pathTo !== hz) {
-    const tr = hour.tracks[f.i], c = f.cut; f.pathTo = hz; f.path = []; f.near = {};
-    for (let s = c; s < c + LEAD[hz]; s += tr.step) { const q = at(tr, s); if (q) f.path.push(q); else if (f.path.length) break; }
-    const q = at(tr, c + LEAD[hz]); if (q) f.path.push(q);
-    if (!f.path.length) f.path.push(f.act[k]);
-  }
-  return f.near[set + k] ??= closest(f[set][k], f.path);
-}
-function closest(p, path) {
-  let best = {d: Math.hypot(p[0] - path[0][0], p[1] - path[0][1]), q: path[0]};
-  for (let i = 1; i < path.length; i++) {
-    const a = path[i - 1], ux = path[i][0] - a[0], uy = path[i][1] - a[1], n = ux * ux + uy * uy;
-    const t = n ? Math.max(0, Math.min(1, ((p[0] - a[0]) * ux + (p[1] - a[1]) * uy) / n)) : 0;
-    const q = [a[0] + t * ux, a[1] + t * uy], d = Math.hypot(p[0] - q[0], p[1] - q[1]);
-    if (d < best.d) best = {d, q};
-  }
-  return best;
+// The error shown on the map: from a predicted position to where the aircraft really was at that minute, q, with its
+// distance d in km. Null if the aircraft was no longer heard then. set: 'p' the current weights, 'o' step 2,000.
+function miss(f, k, set) {
+  const q = f.act[k], p = f[set][k];
+  return q && {q, d: Math.hypot(p[0] - q[0], p[1] - q[1])};
 }
 function spot(X, Y, r) {                                    // a filled dot in the current colour, edged in the background's
   ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill();
@@ -358,7 +355,7 @@ function accuracy() {
     const tip = `${Math.round(pm * 100)}% of ${d.length} forecasts within ${tolNm} nm; median error ${median(d.map((s) => s.m)).toFixed(1)} km (step 2,000 ${median(d.map((s) => s.o)).toFixed(1)} km, straight line ${median(d.map((s) => s.s)).toFixed(1)} km)`;
     return `<tr title="${tip}"><td>${mm} min</td><td><div class="accbar"><i style="width:${pm * 100}%"></i><span>${Math.round(pm * 100)}%</span></div></td><td class="n">${Math.round(po * 100)}%</td><td class="n">${Math.round(ps * 100)}%</td></tr>`;
   }).join('');
-  $('[data-v=n5]').textContent = n ? `${n.toLocaleString()} forecast points have come due this hour, out of every forecast the model issued. This table is stricter than the map: it measures to where the aircraft was at that minute, not to its path.` : 'Each row fills in once its horizon has passed.';
+  $('[data-v=n5]').textContent = n ? `${n.toLocaleString()} forecast points have come due this hour, out of every forecast the model issued.` : 'Each row fills in once its horizon has passed.';
 }
 
 function card(fc, c) {
@@ -370,13 +367,13 @@ function card(fc, c) {
   if (tr.ty && q && !q[3]) q.type = `${tr.ty} · `;
   let h = `<div class="rp-card-h"><b class="mono">${nameOf(tr)}</b><span>${q ? (q[3] ? 'on the ground' : `${q.type || ''}${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
   if (f) {
-    h += `<table><tr><th>ahead</th><th>off path</th>${showOld ? '<th class="n">2,000</th>' : ''}<th class="n">on time</th></tr>`;
+    h += `<table><tr><th>ahead</th><th>off by</th>${showOld ? '<th class="n">2,000</th>' : ''}</tr>`;
     const nm = (km) => (km / 1.852).toFixed(1);
     MIN.slice(0, hz + 1).forEach((mm, k) => {
-      const e = offPath(f, k, 'p'), eo = offPath(f, k, 'o'), v = status(f, k);
-      h += `<tr><td>${mm} min</td><td>${e ? `<span class="st ${v}">${v === 'hit' ? '✓' : '✗'}</span> ${nm(e.d)}` : '<span class="soft">–</span>'}</td>${showOld ? `<td class="n">${eo ? nm(eo.d) : '–'}</td>` : ''}<td class="n">${f.err[k] ? nm(f.err[k][0]) : '–'}</td></tr>`;
+      const e = miss(f, k, 'p'), eo = miss(f, k, 'o'), v = status(f, k);
+      h += `<tr><td>${mm} min</td><td>${e ? `<span class="st ${v}">${v === 'hit' ? '✓' : '✗'}</span> ${nm(e.d)}` : '<span class="soft">–</span>'}</td>${showOld ? `<td class="n">${eo ? nm(eo.d) : '–'}</td>` : ''}</tr>`;
     });
-    h += `</table><p>Nautical miles, predicted at ${fmtClock(c)}. Off path: to the closest point of the path it flew. On time: to where it was at that minute. A dash means it was no longer tracked.</p>`;
+    h += `</table><p>Nautical miles, predicted at ${fmtClock(c)}. From each predicted position to where the aircraft was at that minute. A dash means it was no longer tracked.</p>`;
   } else h += '<p>No forecast for this aircraft at the last cutoff: the model forecasts aircraft airborne and heard in the minute before it.</p>';
   el.innerHTML = h;
 }

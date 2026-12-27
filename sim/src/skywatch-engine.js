@@ -69,39 +69,19 @@ if(simMode){
     const marks=forecast?horizons.map((h,i)=>({minutes:h,...forecast.points[i+1]})).filter(m=>m.minutes<=minutes && m.at>at):[];
     for(const mark of marks){
       mark.alt=Math.max(mark.alt,(landformElevation(mark.lon,mark.lat)??0)/flightViewFeetToMetres+20);
-      mark.actual=offPath(id,forecast,mark,minutes);
+      mark.actual=reached(id,mark);
     }
     return {forecast,actual,marks};
   }
-  // The closest point of the path really flown, from the forecast to `minutes` ahead (or to the predicted time, if later),
-  // with its distance in nm. Null if the recording has no aircraft at the predicted time.
-  function offPath(id,row,said,minutes){
-    if(!recorded(id,said.at))return null;
-    const key=said.at+':'+minutes,known=(row.near??=new Map());
-    if(known.has(key))return known.get(key);
-    const path=[],scale=Math.cos(said.lat*radians);
-    for(const t of sampleTimes(row.at,Math.min(Math.max(said.at,row.at+minutes*60),recordingSeconds))){
-      const p=recorded(id,t);
-      if(p)path.push(p);else if(path.length)break;
-    }
-    let best=null;
-    path.forEach((b,i)=>{
-      const a=path[Math.max(0,i-1)],ux=(b.lon-a.lon)*scale,uy=b.lat-a.lat,n=ux*ux+uy*uy;
-      const t=n?clamp(((said.lon-a.lon)*scale*ux+(said.lat-a.lat)*uy)/n,0,1):0;
-      const q={lon:a.lon+t*(b.lon-a.lon),lat:a.lat+t*(b.lat-a.lat),alt:a.alt+t*(b.alt-a.alt)},nm=metresApart(said,q)/NM;
-      if(!best || nm<best.nm)best={...q,nm};
-    });
-    known.set(key,best);
-    return best;
+  // Where the aircraft really was at the predicted minute, with its distance in nm. Null if the recording does not show it.
+  function reached(id,said){
+    const was=recorded(id,said.at);
+    return was?{lon:was.lon,lat:was.lat,alt:was.alt,nm:metresApart(said,was)/NM}:null;
   }
-  // For each horizon, how far the newest forecast is from the path really flown (nm), and from where the aircraft
-  // was at that time (timed).
-  function outcomes(id,at,ahead,from=latest){
+  // For each horizon, how far the newest forecast is from where the aircraft really was at that minute (nm).
+  function outcomes(id,at,from=latest){
     const row=forecastAt(id,at,from);
-    return horizons.map((minutes,i)=>{
-      const said=row?.points[i+1],was=said && recorded(id,said.at);
-      return {minutes,nm:was?offPath(id,row,said,ahead)?.nm??null:null,timed:was?metresApart(said,was)/NM:null};
-    });
+    return horizons.map((minutes,i)=>({minutes,nm:row?.points[i+1]?reached(id,row.points[i+1])?.nm??null:null}));
   }
 
   function size(panel){
@@ -285,7 +265,7 @@ if(simMode){
     };
     line(drawn.actual,INK,2.4);
     const last=drawn.marks.at(-1),old=compared?.marks.at(-1);
-    // The error: a line from each predicted position to the closest point of the path it really flew.
+    // The error: a line from each predicted position to where the aircraft really was at that minute.
     for(const [marks,color] of [[compared?.marks??[],OLD],[drawn.marks,PINK]])for(const m of marks)if(m.actual){
       const p=xy(m.lon,m.lat),q=xy(m.actual.lon,m.actual.lat);
       c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();
@@ -298,6 +278,8 @@ if(simMode){
       for(const [at,color] of [[q,INK],[p,PINK]])if(at){
         c.beginPath();c.arc(at.x,at.y,mark===last?4.5:3,0,7);c.fillStyle=color;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
       }
+      if(q && width>=300 && !drawn.marks.some(m=>m.minutes>mark.minutes && m.actual && Math.hypot(xy(m.actual.lon,m.actual.lat).x-q.x,xy(m.actual.lon,m.actual.lat).y-q.y)<16))
+        label(c,String(mark.minutes),q.x,q.y+13,INK,'center');
     }
     if(last && width>=300){
       // In a small view while comparing, the colours name the weights and the labels only give the miss.
@@ -358,7 +340,7 @@ if(simMode){
     const rate=fix.segment.kind?null:cockpitVerticalSpeed(fix.segment,time);
     return {...describe(fix),verticalRate:rate,waiting,ground:Boolean(fix.segment.kind),radiusNm,
       forecast:drawn.forecast && {made:drawn.forecast.at,ahead:drawn.marks.map(m=>({minutes:m.minutes,nm:m.actual?m.actual.nm:null}))},
-      outcomes:outcomes(focus,time,minutes),older:compare && older?outcomes(focus,time,minutes,older):null,scenery:cityStructures.version};
+      outcomes:outcomes(focus,time),older:compare && older?outcomes(focus,time,older):null,scenery:cityStructures.version};
   }
   window.skywatchSim={
     render,loadOlder,horizons,duration:recordingSeconds,get scenery(){return cityStructures.version;},

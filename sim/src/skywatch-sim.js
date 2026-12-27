@@ -301,7 +301,7 @@
       text(li.children[0], known ? `${right ? '✓' : '✕'} ${o.nm.toFixed(1)} nm` : '–');
       const before = s.older?.find(q => q.minutes === m), checked = before && before.nm !== null;
       text(li.children[1], checked ? `${before.nm <= RIGHT_NM ? '✓' : '✕'} ${before.nm.toFixed(1)} nm` : '–');
-      li.title = known ? `The position predicted for ${m} min ahead is ${o.nm.toFixed(1)} nm from the path the aircraft flew (${right ? 'right' : 'wrong'}), and ${o.timed.toFixed(1)} nm from where it was at that minute` : 'The recording does not show where the aircraft was at that time';
+      li.title = known ? `The position predicted for ${m} min ahead is ${o.nm.toFixed(1)} nm from where the aircraft was at that minute (${right ? 'right' : 'wrong'})` : 'The recording does not show where the aircraft was at that time';
     });
   }
 
