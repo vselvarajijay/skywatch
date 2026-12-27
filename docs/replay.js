@@ -203,6 +203,7 @@ function draw() {
   const marks = [], off = (e) => e ? ` · ${(e.d / 1.852).toFixed(1)} nm` : '';
   for (const f of fc) {
     const big = f.i === focus;
+    if (sel >= 0 && !big) continue;                         // other aircraft around the one followed: only their paths
     for (let k = hz; k >= (big ? 0 : hz); k--) {
       const X = sx(f.p[k][0]), Y = sy(f.p[k][1]), e = offPath(f, k, 'p'), v = status(f, k), color = v === 'hit' ? colors.good : v === 'miss' ? colors.miss : colors.soft;
       ctx.globalAlpha = dim(f.i);
