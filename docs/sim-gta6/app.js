@@ -5,6 +5,7 @@
    Flights: ../assets/replay (scripts/build_replay.py). Ground: ../assets/scenery (scripts/build_scenery.py). */
 import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
 import { atlas, livery, COLUMNS, ROWS } from './liveries.js';
+import { sizeOf } from './aircraft.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
@@ -260,12 +261,7 @@ function prepare(t, step) {                                 // every sample on t
     if (j) { const b = t.t[j - 1] - k0; if ((k - b) * step > 90) quiet.fill(1, b, k); for (let q = b + 1; q < k; q++) for (const a of [x, z, raw]) a[q] = a[b] + (a[k] - a[b]) * (q - b) / (k - b); }
   }
   const y = raw.map((v, i) => i && i < n - 1 ? (raw[i - 1] + 2 * v + raw[i + 1]) / 4 : v);
-  Object.assign(t, { quiet, sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: span36(t.ty), paint: liveries.paint[livery(t.f, t.id, t.ty)] });
-}
-// wingspan over that of the airliner in the scene, 36 m
-function span36(ty) {
-  const m = [[/^A38/, 80], [/^(B74|A35|B77|A34)/, 64], [/^(B78|A33|MD11|DC10)/, 60], [/^(B76|A30|A31[0]|C17)/, 48], [/^(CRJ|E1[347])/, 26], [/^(E19|E29|E75|DH8|AT[47])/, 29], [/^(A|B[37]|BCS|MD)/, 36], [/^(GL|G[56]|F[279]|C68|C7|CL|FA)/, 24], [/^(C[1-4]|P[1-4A]|SR|BE|DA|M20|R[24]|H|EC|AS)/, 12]].find(([r]) => r.test(ty || ''));
-  return (m ? m[1] : 34) / 36;
+  Object.assign(t, { quiet, sx: x, sy: y, sz: z, n, begin: k0 * step, end: (k0 + n - 1) * step, step, size: sizeOf(t.ty), paint: liveries.paint[livery(t.f, t.id, t.ty)] });
 }
 const spline = (a, i, u) => { const n = a.length - 1, p1 = a[i], p2 = a[Math.min(n, i + 1)], p0 = i ? a[i - 1] : 2 * p1 - p2, p3 = i + 2 <= n ? a[i + 2] : 2 * p2 - p1; return p1 + u / 2 * (p2 - p0 + u * (2 * p0 - 5 * p1 + 4 * p2 - p3 + u * (3 * (p1 - p2) + p3 - p0))); };
 function where(t, s) {                                      // scene position at s seconds into the hour, never below the ground
@@ -278,9 +274,9 @@ function others() {
     if (t === plane.t || T < t.begin || T > t.end) continue;
     const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > 45000) continue;
     const e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
-    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, paint: t.paint }); continue; }
+    if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, ty: t.ty, paint: t.paint }); continue; }
     t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
-    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, paint: t.paint });
+    out.push({ ...a, t, heading: t.parked, pitch: Math.atan2(e.y - b.y, v * 4), scale: t.size, ty: t.ty, paint: t.paint });
   }
   const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
   return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
@@ -304,7 +300,7 @@ function refresh() {
   });
   if (cut !== null) { const f = plane.forecasts.get(cut); add(f.new); if (compare) add(f.old, VIOLET); }
   shown = { key, plane, cut, actual, predictions };
-  scene.setFlight({ actual, predictions, scale: t.size, paint: t.paint });
+  scene.setFlight({ actual, predictions, scale: t.size, ty: t.ty, paint: t.paint });
   $('tags').replaceChildren();
   predictions.slice(0, 5).forEach((p, k) => {              // one label a time, with step 2,000's distance beside it when comparing
     p.tag = tag('p', p.label, !p.near ? 'not tracked that long' : compare ? `${p.miss.toFixed(1)} nm off, step 2,000: ${predictions[k + 5].miss.toFixed(1)}` : `${p.miss.toFixed(1)} nm off`);
