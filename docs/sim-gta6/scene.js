@@ -192,7 +192,7 @@ void main(){w=p;N=n;l=vec3(s,abs(n.x)>abs(n.z)?1.:0.);k=vec4(b.x,b.y,0.,b.z);gl_
 
 const MESHV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in float m;uniform mat4 uM;out vec3 w,N,l;flat out float mt;
 void main(){l=p;mt=m;w=(uM*vec4(p,1)).xyz;N=mat3(uM)*n;gl_Position=uVP*vec4(w,1);}`;
-const MESHF = HEAD + COMMON + `in vec3 w,N,l;flat in float mt;out vec4 o;uniform sampler2D uLiv;uniform vec4 uCell,uRear;uniform vec3 uBody,uBelly,uEng;uniform vec2 uMark;
+const MESHF = HEAD + COMMON + `in vec3 w,N,l;flat in float mt;out vec4 o;uniform sampler2D uLiv;uniform vec4 uCell,uRear;uniform vec3 uBody,uBelly,uEng;uniform vec2 uMark;uniform float uLogo;
 /* the airline's drawings: a cell holds the fin, 10 by 7.6 m, above a strip with the name for the side */
 vec3 cell(vec2 u){u=clamp(u,.015,.985);return textureGrad(uLiv,uCell.xy+u*uCell.zw,dFdx(l.zy)*uCell.zw*vec2(.1,.11),dFdy(l.zy)*uCell.zw*vec2(.1,.11)).rgb;}
 void main(){vec3 V=normalize(uCam-w),n=normalize(N);if(dot(n,V)<0.)n=-n;
@@ -213,7 +213,11 @@ void main(){vec3 V=normalize(uCam-w),n=normalize(N);if(dot(n,V)<0.)n=-n;
  float F=f0+(1.-f0)*pow(1.-nv,5.)*(1.-ro*.6);vec3 R=reflect(-V,n);vec3 env=R.y>0.?skyL(R,1.+ro*8.):skyL(vec3(R.x,-R.y,R.z),4.)*.35;
  vec3 q=c*(uSunCol*nl*.32+uAmb*(.6+.4*n.y)+skyL(vec3(n.x,abs(n.y)*.5+.05,n.z)*vec3(1),6.)*.28)+env*F;
  q+=uSunCol*min(ggx(max(dot(n,H),0.),a*a),40.)*(f0+(1.-f0)*pow(clamp(1.-dot(V,H),0.,1.),5.))*nl/(4.*nv+.4);
- q+=vec3(1.,.75,.45)*em;o=vec4(haze(q,w),1);}`;
+ q+=vec3(1.,.75,.45)*em;
+ /* logo lights: a lamp on each tailplane shines up at its side of the fin, and spills a little on what is around it */
+ if(uLogo>0.&&l.z>8.&&(mt<1.5||(mt>2.5&&mt<3.5))){vec3 d=vec3(abs(l.x)-4.4,l.y-1.5,l.z-15.4);float r2=dot(d,d);
+  float g=mt>2.5?.5+16./r2:mt>.5?.9*exp(-r2*.55):.3*smoothstep(.6,1.6,l.y)*exp(-r2*.03);q+=(c+.025)*vec3(1.,.95,.86)*uLogo*g;}
+ o=vec4(haze(q,w),1);}`;
 
 const RIBV = HEAD + COMMON + `layout(location=0)in vec3 p;layout(location=1)in vec2 s;layout(location=2)in vec3 e;out vec3 k;out float hw;out vec3 w;
 void main(){hw=max(19.,length(uCam-p)*.0032);w=p+vec3(s.x,0,s.y)*e.x*hw;k=e;gl_Position=uVP*vec4(w,1);}`;
@@ -427,7 +431,8 @@ export function createFlightScene(canvas, opts = {}) {
     const boats = f.boats || [], traffic = f.traffic || [];
     if (boats.length) { use(P.wak); gl.bindVertexArray(wak.a); for (const o of boats) { set(P.wak, { uB: [o.x, o.z, o.heading, o.size] }); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); } }
     gl.disable(gl.BLEND); gl.depthMask(true); use(P.mesh); tex(P.mesh, 'uLiv', 12, liv || skyT);
-    const paint = p => set(P.mesh, p ? { uCell: [...p.cell, ...cellSize], uBody: p.body, uBelly: p.belly, uEng: p.engine, uRear: p.rear, uMark: [p.name, p.flip] } : { uBody: [.86,.86,.86], uBelly: [.6,.6,.62], uEng: [.6,.62,.65], uRear: [0,0,0,0], uMark: [0,0] });
+    const logo = (look.lights ? 1 : .55) / look.exposure;   // as bright to the eye in every light, softer by day
+    const paint = p => set(P.mesh, p ? { uCell: [...p.cell, ...cellSize], uBody: p.body, uBelly: p.belly, uEng: p.engine, uRear: p.rear, uMark: [p.name, p.flip], uLogo: logo } : { uBody: [.86,.86,.86], uBelly: [.6,.6,.62], uEng: [.6,.62,.65], uRear: [0,0,0,0], uMark: [0,0], uLogo: 0 });
     paint(null);
     gl.bindVertexArray(boat.a); for (const o of boats) { set(P.mesh, { uM: pose({ ...o, y: 0 }, o.size / 2) }); gl.drawElements(gl.TRIANGLES, boat.n, gl.UNSIGNED_INT, 0); }
     gl.bindVertexArray(jet.a); const S = [], L = [];
@@ -435,7 +440,7 @@ export function createFlightScene(canvas, opts = {}) {
     const strobe = (m, k, id) => { const on = ((clock * .9 + id * .37) % 1) < .07; light(at(m,-18,2.2,5.5), [5,.15,.1], 7*k); light(at(m,18,2.2,5.5), [.1,4,.8], 7*k); if (on) { light(at(m,-18,2.4,6), [5,5,5.6], 13*k); light(at(m,18,2.4,6), [5,5,5.6], 13*k); } };
     traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > 45000) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s); paint(o.paint); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0);
       strobe(m, .55, i + 1); S.push(o.x, o.y + s * 13 + 8, o.z, 4.5 * px, 1.1, 1.25, 1.35, 3); });
-    if (plane) { const m = pose(plane); paint(flight.paint); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0); strobe(m, 1, 0); light(at(m,0,8.2,18), [2.5,2.2,2], 5);
+    if (plane) { const m = pose(plane); paint(flight.paint); set(P.mesh, { uM: m }); gl.drawElements(gl.TRIANGLES, jet.n, gl.UNSIGNED_INT, 0); strobe(m, 1, 0); for (const sx of [-4.4, 4.4]) light(at(m,sx,1.75,15.4), [1.5*logo,1.4*logo,1.2*logo], 4); light(at(m,0,8.2,18), [2.5,2.2,2], 5);
       if (flight.actual.length && !f.ownship) for (const sx of [-18, 18]) { let q = at(m, sx, 2, 6.3); for (let i = 1; i < 9; i++) { const r = at(pose(sampleTrack(flight.actual, f.time - i*.09), flight.scale || 1), sx, 2, 6.3); if (f.time - i*.09 < flight.actual[0].t) break; L.push(...q, ...r, 1,1,1,.3, 1.2*px, 0, 1-(i-1)/8, 1-i/8); q = r; } } }
 
     gl.enable(gl.BLEND); gl.depthMask(false);
