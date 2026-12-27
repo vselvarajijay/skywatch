@@ -9,8 +9,10 @@ Each view draws the path the aircraft flew in white and the positions
 - Pick a flight from the menu, or click any aircraft in the top-down view.
 - **Predict ahead** sets how far ahead to look: 1, 5, 10 or 15 minutes.
 - **Compare step 2,000** adds, in violet, what the first public weights predicted for the same moment.
-- Click the name of a small view to make it the large one. Drag to look around or to move the map, scroll to zoom,
-  double-click to reset.
+- Drag to look around or to move the map, scroll to zoom, double-click to reset.
+- Arrange the views as you like: drag the bars between them to resize, drag the bar below them to make them all taller,
+  drag a view by its name onto another to swap them, or click the name of a small view to make it the large one. The
+  buttons at the top put the large view left, right or on top, or all three side by side. The browser remembers it.
 - Under the views, each predicted position is marked right (within 3 nm) or wrong by its distance to the closest point of the path the aircraft flew.
 - Space plays or pauses; the arrow keys step 30 seconds.
 

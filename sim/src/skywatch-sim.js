@@ -90,20 +90,113 @@
   };
 
   // ---- views ----
-  function feature(name) {
-    stage.dataset.main = name;
-    for (const v of stage.querySelectorAll('.view')) {
-      const main = v.dataset.view === name;
-      v.classList.toggle('main', main);
-      const b = v.querySelector('.name');
-      b.tabIndex = main ? -1 : 0;
+  // Which view stands in which place (m the large one, a and b the small ones), how the places are arranged, and
+  // the share each takes. All of it is the visitor's to change, and is kept in this browser.
+  const VIEWS = ['map', 'cockpit', 'chase'], LAYOUTS = ['left', 'right', 'top', 'columns'], KEPT = 'skywatch-sim-layout';
+  const FIRST = {m: 'chase', a: 'map', b: 'cockpit'};
+  const SHARE = {left: [0.69, 0.5], right: [0.69, 0.5], top: [0.66, 0.5], columns: [0.34, 0.5], phone: [0.74, 0.5]};
+  const LIMIT = [0.15, 0.88], phone = matchMedia('(max-width:760px)');
+  let layout = 'left', slots = {...FIRST}, shares = {}, heights = {};
+  try {
+    const kept = JSON.parse(localStorage.getItem(KEPT)) || {};
+    if (LAYOUTS.includes(kept.layout)) layout = kept.layout;
+    if (VIEWS.every(v => Object.values(kept.slots || {}).includes(v))) slots = {m: kept.slots.m, a: kept.slots.a, b: kept.slots.b};
+    for (const k of Object.keys(SHARE)) if (kept.shares?.[k]?.length === 2 && kept.shares[k].every(v => v >= LIMIT[0] && v <= LIMIT[1])) shares[k] = kept.shares[k];
+    for (const k of ['wide', 'phone']) if (kept.heights?.[k] >= 240 && kept.heights[k] <= 2400) heights[k] = kept.heights[k];
+  } catch { /* nothing kept, or storage is off */ }
+  const arrangement = () => phone.matches ? 'phone' : layout, room = () => phone.matches ? 'phone' : 'wide';
+  const share = () => shares[arrangement()] || SHARE[arrangement()];
+
+  function arrange(keep = true) {
+    const shown = phone.matches ? 'top' : layout, [m, a] = share(), fr = v => `${(v * 100).toFixed(2)}fr`;
+    stage.dataset.layout = shown; stage.dataset.main = slots.m;
+    for (const [k, v] of Object.entries({m, r: 1 - m, a, b: 1 - a, ra: (1 - m) * a, rb: (1 - m) * (1 - a)})) stage.style.setProperty(`--${k}`, fr(v));
+    if (heights[room()]) stage.style.setProperty('--height', `${heights[room()]}px`); else stage.style.removeProperty('--height');
+    for (const [slot, name] of Object.entries(slots)) {
+      const v = stage.querySelector(`[data-view=${name}]`), b = v.querySelector('.name'), main = slot === 'm';
+      v.dataset.slot = slot; v.classList.toggle('main', main);
       if (main) b.removeAttribute('aria-label'); else b.setAttribute('aria-label', `Enlarge ${b.textContent}`);
     }
+    $('bar-main').setAttribute('aria-orientation', shown === 'top' ? 'horizontal' : 'vertical');
+    $('bar-small').setAttribute('aria-orientation', shown === 'top' || shown === 'columns' ? 'vertical' : 'horizontal');
+    [m, a].forEach((v, i) => $(i ? 'bar-small' : 'bar-main').setAttribute('aria-valuenow', String(Math.round(v * 100))));
+    $('bar-height').setAttribute('aria-valuenow', String(Math.round(stage.clientHeight)));
+    $('bar-height').setAttribute('aria-valuemin', '240'); $('bar-height').setAttribute('aria-valuemax', '2400');
+    for (const b of $('layout').children) b.setAttribute('aria-pressed', String(b.dataset.layout === layout));
+    $('reset').hidden = layout === 'left' && !Object.keys(shares).length && !Object.keys(heights).length && Object.keys(FIRST).every(k => slots[k] === FIRST[k]);
     dirty = true;
+    if (keep) try { localStorage.setItem(KEPT, JSON.stringify({layout, slots, shares, heights})); } catch { /* storage is off */ }
   }
-  for (const v of stage.querySelectorAll('.view')) v.querySelector('.name').onclick = () => feature(v.dataset.view);
-  feature(['map', 'cockpit', 'chase'].includes(query.get('view')) ? query.get('view') : 'chase');
-  new ResizeObserver(() => { dirty = true; }).observe(stage);
+  function swap(one, two) {
+    const at = name => Object.keys(slots).find(k => slots[k] === name), a = at(one), b = at(two);
+    slots[a] = two; slots[b] = one; arrange();
+  }
+  for (const b of $('layout').children) b.onclick = () => { layout = b.dataset.layout; arrange(); };
+  $('reset').onclick = () => { layout = 'left'; slots = {...FIRST}; shares = {}; heights = {}; arrange(); };
+  phone.addEventListener('change', () => arrange(false));
+  if (VIEWS.includes(query.get('view')) && query.get('view') !== slots.m) {
+    const k = Object.keys(slots).find(q => slots[q] === query.get('view'));
+    slots[k] = slots.m; slots.m = query.get('view');
+  }
+  arrange(false);
+
+  // The bars in the gaps: drag, or use the arrow keys; double-click puts one back.
+  function setShare(i, v) { const next = [...share()]; next[i] = clamp(v, ...LIMIT); shares[arrangement()] = next; arrange(); }
+  function setHeight(v) { heights[room()] = Math.round(clamp(v, 240, 2400)); arrange(); }
+  ['bar-main', 'bar-small', 'bar-height'].forEach((name, i) => {
+    const bar = $(name), upright = () => bar.getAttribute('aria-orientation') === 'vertical';
+    let from = null;
+    bar.addEventListener('pointerdown', e => {
+      if (e.button) return;
+      bar.setPointerCapture(e.pointerId); bar.classList.add('on'); stage.classList.add('resizing');
+      const box = v => stage.querySelector(`[data-slot=${v}]`).getBoundingClientRect(), side = upright() ? 'width' : 'height';
+      // the space the bar divides, and which way the first share grows
+      const [one, two] = i ? ['a', 'b'] : ['m', 'a'], first = box(one)[side];
+      const total = i || stage.dataset.layout !== 'columns' ? first + box(two)[side] : first + box('a')[side] + box('b')[side];
+      from = {at: upright() ? e.clientX : e.clientY + scrollY, first, total, sign: !i && stage.dataset.layout === 'right' ? -1 : 1, height: stage.clientHeight};
+    });
+    bar.addEventListener('pointermove', e => {
+      if (!from) return;
+      const moved = (upright() ? e.clientX : e.clientY + scrollY) - from.at;
+      if (!moved) return;
+      if (i === 2) setHeight(from.height + moved); else setShare(i, (from.first + from.sign * moved) / from.total);
+    });
+    for (const end of ['pointerup', 'pointercancel']) bar.addEventListener(end, () => { from = null; bar.classList.remove('on'); stage.classList.remove('resizing'); dirty = true; });
+    bar.addEventListener('dblclick', () => {
+      if (i === 2) delete heights[room()];
+      else { const next = [...share()]; next[i] = SHARE[arrangement()][i]; shares[arrangement()] = next; if (next.every((v, k) => v === SHARE[arrangement()][k])) delete shares[arrangement()]; }
+      arrange();
+    });
+    bar.addEventListener('keydown', e => {
+      const d = {ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1}[e.key];
+      if (!d) return;
+      e.preventDefault(); e.stopPropagation();
+      if (i === 2) setHeight(stage.clientHeight + 20 * d); else setShare(i, share()[i] + 0.02 * d * (!i && stage.dataset.layout === 'right' ? -1 : 1));
+    });
+  });
+
+  // The name of a view: click to make it the large one, drag onto another view to swap the two.
+  for (const v of stage.querySelectorAll('.view')) {
+    const b = v.querySelector('.name'), name = v.dataset.view;
+    let from = null, target = null, dragged = false;
+    const aim = next => { if (next === target) return; target?.classList.remove('target'); target = next; target?.classList.add('target'); };
+    b.addEventListener('pointerdown', e => { if (!e.button) { from = {x: e.clientX, y: e.clientY}; dragged = false; b.setPointerCapture(e.pointerId); } });
+    b.addEventListener('pointermove', e => {
+      if (!from || (!dragged && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 6)) return;
+      dragged = true; v.classList.add('moving');
+      const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.view');
+      aim(over && over !== v ? over : null);
+    });
+    const drop = e => {
+      const onto = e.type === 'pointerup' && target?.dataset.view;
+      from = null; v.classList.remove('moving'); aim(null);
+      if (onto) swap(name, onto);
+    };
+    b.addEventListener('pointerup', drop); b.addEventListener('pointercancel', drop);
+    b.addEventListener('click', () => { if (!dragged && slots.m !== name) swap(name, slots.m); dragged = false; });
+  }
+  const resized = new ResizeObserver(() => { dirty = true; });
+  for (const name of VIEWS) resized.observe($(name));
 
   function zoomMap(factor) {
     mapView.radiusNm = clamp((mapView.radiusNm ?? radius) * factor, 0.5, 90);
@@ -117,7 +210,7 @@
     mapView.lat = p.lat; mapView.lon = p.lon; mapView.radiusNm ??= radius;
     $('recentre').hidden = false; dirty = true;
   }
-  // Drag to pan the map or look around, pinch to zoom, wheel to zoom in the large view, double-click to reset.
+  // Drag to pan the map or look around, pinch to zoom, wheel to zoom, double-click to reset.
   for (const name of ['map', 'cockpit', 'chase']) {
     const c = $(name), fingers = new Map();
     let moved = 0, spread = 0;
@@ -157,7 +250,7 @@
     };
     c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
     c.addEventListener('wheel', e => {
-      if (!sim || stage.dataset.main !== name) return;
+      if (!sim) return;
       e.preventDefault(); zoom(Math.exp(-clamp(e.deltaY, -120, 120) * 0.002));
     }, {passive: false});
     c.addEventListener('dblclick', () => {
@@ -227,7 +320,7 @@
     document.body.dataset.painted = String(time);
     return s;
   }
-  let nextScene = SCENES.indexOf(wanted);
+  let nextScene = SCENES.indexOf(wanted), painted = 0, cost = 0;
   function frame(now) {
     requestAnimationFrame(frame);
     const step = Math.min(0.25, Math.max(0, now - last) / 1000);
@@ -237,9 +330,11 @@
     }
     last = now;
     if (scenery !== sim.scenery) { scenery = sim.scenery; dirty = true; }
-    if (!dirty) return;
+    // While a bar is dragged the last picture is scaled to fit, and repainted only as often as leaves the drag smooth.
+    if (!dirty || (stage.classList.contains('resizing') && now - painted < 5 * cost)) return;
     dirty = false;
-    const s = paint();
+    const began = performance.now(), s = paint();
+    painted = performance.now(); cost = painted - began;
     // Five seconds after the flight has landed or left the recording, go on to the next one.
     if (playing && s) {
       lostFor = s.ground || s.waiting || !s.forecast ? lostFor + step : 0;

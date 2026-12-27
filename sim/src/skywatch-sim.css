@@ -13,7 +13,11 @@ button,select,input{font:inherit;color:inherit}
 h1{font:700 21px/1 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0;white-space:nowrap}
 h1 span{color:var(--hot)}
 .pill{font:11.5px/1.5 "JetBrains Mono",monospace;color:var(--hot);border:1px dashed var(--hot);border-radius:99px;padding:2px 9px;white-space:nowrap}
-.home{margin-left:auto;color:var(--soft);text-decoration:none;font-size:14px;white-space:nowrap}
+.arrange{margin-left:auto;display:flex;align-items:center;gap:10px}
+.arrange svg{display:block;width:20px;height:16px;fill:currentColor}
+.reset{border:0;background:none;color:var(--soft);font-size:13.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.reset:hover{color:var(--ink)}
+.home{color:var(--soft);text-decoration:none;font-size:14px;white-space:nowrap}
 .home:hover{color:var(--ink)}
 
 .setup{display:flex;flex-wrap:wrap;align-items:center;gap:10px 24px;padding-bottom:var(--gap)}
@@ -32,22 +36,39 @@ select{height:38px;max-width:340px;border:1px solid var(--line);border-radius:10
 .toggle:hover{color:var(--ink)}
 .toggle[aria-pressed=true]{border-color:var(--old);color:var(--ink);background:color-mix(in srgb,var(--old) 22%,var(--panel))}
 
-/* one large view and two small ones; the name of a small view makes it the large one */
-.stage{position:relative;display:grid;gap:var(--gap);grid-template:minmax(0,1fr) minmax(0,1fr)/minmax(0,2.2fr) minmax(0,1fr);height:clamp(380px,calc(100vh - 352px),820px)}
-.view{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel)}
-.stage[data-main=map] [data-view=map],.stage[data-main=cockpit] [data-view=cockpit],.stage[data-main=chase] [data-view=chase]{grid-area:1/1/3/2}
+/* One large view (m) and two small ones (a, b). The gaps are tracks of their own and hold the bars that resize the
+   views; skywatch-sim.js sets the shares --m and --r (large and rest) and --a and --b (the two small ones). */
+.stage{position:relative;display:grid;height:var(--height,clamp(380px,calc(100vh - 364px),820px));margin-bottom:var(--gap)}
+.stage[data-layout=left]{grid-template:"m x a" minmax(0,var(--a)) "m x y" var(--gap) "m x b" minmax(0,var(--b))/minmax(0,var(--m)) var(--gap) minmax(0,var(--r))}
+.stage[data-layout=right]{grid-template:"a x m" minmax(0,var(--a)) "y x m" var(--gap) "b x m" minmax(0,var(--b))/minmax(0,var(--r)) var(--gap) minmax(0,var(--m))}
+.stage[data-layout=top]{grid-template:"m m m" minmax(0,var(--m)) "x x x" var(--gap) "a y b" minmax(0,var(--r))/minmax(0,var(--a)) var(--gap) minmax(0,var(--b))}
+.stage[data-layout=columns]{grid-template:"m x a y b" minmax(0,1fr)/minmax(0,var(--m)) var(--gap) minmax(0,var(--ra)) var(--gap) minmax(0,var(--rb))}
+.view{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:14px;background:var(--panel);container-type:size}
+.view[data-slot=m]{grid-area:m}.view[data-slot=a]{grid-area:a}.view[data-slot=b]{grid-area:b}
+.view.moving{opacity:.55}
+.view.target::after{content:"";position:absolute;inset:0;border:2px solid var(--hot);border-radius:13px;background:#ff8acb1f;pointer-events:none}
+.bar{display:grid;place-items:center;touch-action:none;cursor:ns-resize;border-radius:6px}
+.bar::after{content:"";width:44px;height:4px;border-radius:2px;background:#4a5168}
+.bar[aria-orientation=vertical]{cursor:ew-resize}
+.bar[aria-orientation=vertical]::after{width:4px;height:44px}
+.bar:hover::after,.bar.on::after,.bar:focus-visible::after{background:var(--hot)}
+#bar-main{grid-area:x}#bar-small{grid-area:y}
+#bar-height{position:absolute;left:0;right:0;top:100%;height:var(--gap)}
 .view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+.resizing canvas{object-fit:cover}
 .view canvas:active{cursor:grabbing}
 .view canvas:focus-visible{outline-offset:-3px}
 .name,.tools button{border:1px solid var(--line);background:#11131ce0;border-radius:8px;height:32px;padding:0 11px;font-size:13px;font-weight:500;cursor:pointer}
-.name{position:absolute;left:10px;top:10px}
+.name{position:absolute;left:10px;top:10px;cursor:grab;touch-action:none;white-space:nowrap}
+.moving .name{cursor:grabbing}
+.name::before{content:"⠿";margin-right:7px;color:var(--soft)}
 .name::after{content:"⤢";margin-left:8px;color:var(--hot)}
-.main .name{cursor:default;pointer-events:none}
 .main .name::after{content:none}
 .name:hover,.tools button:hover{border-color:var(--hot)}
 .tools{position:absolute;right:10px;top:10px;display:flex;flex-direction:row-reverse;gap:6px}
 .tools button{min-width:32px;padding:0 9px}
-.loading{position:absolute;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;background:var(--bg);color:var(--soft);border:1px solid var(--line);border-radius:14px}
+@container (max-width:250px){.tools{display:none}}
+.loading{position:absolute;z-index:1;inset:0;display:grid;place-items:center;margin:0;padding:20px;text-align:center;background:var(--bg);color:var(--soft);border:1px solid var(--line);border-radius:14px}
 
 .strip{display:flex;flex-wrap:wrap;align-items:center;gap:10px 34px;padding:14px 2px 12px;min-height:78px}
 .who strong{display:block;font:600 20px/1.2 "Space Grotesk",Inter,sans-serif}
@@ -87,9 +108,9 @@ footer p{margin:0 0 6px}
   .key{margin-left:0;flex-wrap:wrap;gap:4px 18px}
   .field:first-child{width:100%}
   select{flex:1;max-width:none}
-  .stage{height:auto;grid-template:min(62vh,440px) 150px/1fr 1fr}
-  .stage .view.main{grid-area:1/1/2/3!important}
-  .view:not(.main) .tools{display:none}
+  :root{--gap:16px}
+  #layout{display:none}
+  .stage{height:var(--height,calc(min(62vh,440px) + 166px))}
   .strip{gap:12px 22px}
   .who{width:100%}
   .data{width:100%;justify-content:space-between;gap:10px}
