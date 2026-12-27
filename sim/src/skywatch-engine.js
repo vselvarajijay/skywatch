@@ -1,6 +1,7 @@
 // Skywatch Sim: the replay engine without its own interface. The page in ../index.html loads this document in a
 // hidden frame and asks it to paint three canvases (top down, cockpit, chase) for one flight at one time, each
-// with the recorded path and the path Skywatch-1 predicted.
+// with the recorded path and the positions Skywatch-1 predicted. The model gives positions at five times and no path
+// between them, so they are painted as spots and never joined.
 if(simMode){
   const INK='#f3f4f9',SOFT='#a2a8bc',NIGHT='#11131c',PINK='#ff8acb',OLD='#a48cff',GOOD='#2bb0c0',MISS='#e38c16';
   const MONO='"JetBrains Mono",ui-monospace,monospace';
@@ -50,20 +51,6 @@ if(simMode){
     for(const p of row.points)p.alt+=lift;
     return row;
   }
-  // The model gives five positions. A cubic through them, passing each one exactly, draws the path between.
-  function predicted(row,at){
-    const p=row.points;
-    if(at<p[0].at || at>p.at(-1).at)return null;
-    const i=Math.max(0,p.findIndex(q=>q.at>=at)-1),a=p[i],b=p[i+1],span=b.at-a.at,u=(at-a.at)/span;
-    const slope=(j,key)=>{
-      if(j===0)return (p[1][key]-p[0][key])/(p[1].at-p[0].at);
-      if(j===p.length-1)return (p[j][key]-p[j-1][key])/(p[j].at-p[j-1].at);
-      const h0=p[j].at-p[j-1].at,h1=p[j+1].at-p[j].at;
-      return ((p[j][key]-p[j-1][key])/h0*h1+(p[j+1][key]-p[j][key])/h1*h0)/(h0+h1);
-    };
-    const u2=u*u,u3=u2*u,mix=key=>a[key]*(2*u3-3*u2+1)+slope(i,key)*span*(u3-2*u2+u)+b[key]*(3*u2-2*u3)+slope(i+1,key)*span*(u3-u2);
-    return {at,lat:mix('lat'),lon:mix('lon'),alt:mix('alt')};
-  }
   // Sample times that thin out with distance, so a 15-minute path costs little more than a one-minute path.
   function sampleTimes(from,to){
     const times=[];
@@ -79,11 +66,12 @@ if(simMode){
       if(!p)break;
       actual.push({at:t,...p});
     }
-    const ahead=forecast?sampleTimes(at,Math.min(until,forecast.points.at(-1).at)).map(t=>predicted(forecast,t)).filter(Boolean):[];
-    for(const p of ahead)p.alt=Math.max(p.alt,(landformElevation(p.lon,p.lat)??0)/flightViewFeetToMetres+20);
     const marks=forecast?horizons.map((h,i)=>({minutes:h,...forecast.points[i+1]})).filter(m=>m.minutes<=minutes && m.at>at):[];
-    for(const mark of marks)mark.actual=recorded(id,mark.at);
-    return {forecast,actual,ahead,marks};
+    for(const mark of marks){
+      mark.alt=Math.max(mark.alt,(landformElevation(mark.lon,mark.lat)??0)/flightViewFeetToMetres+20);
+      mark.actual=recorded(id,mark.at);
+    }
+    return {forecast,actual,marks};
   }
   // For each horizon, the newest forecast already due: how far it was from where the aircraft turned out to be.
   function outcomes(id,at,from=latest){
@@ -93,7 +81,7 @@ if(simMode){
         const row=rows.get(m);
         if(!row)continue;
         const due=prepared(id,row).points[i+1],truth=recorded(id,due.at);
-        if(truth)return {minutes,due:due.at,nm:metresApart(due,truth)/NM};
+        if(truth)return {minutes,due:due.at,nm:metresApart(due,truth)/NM,said:due,was:truth};
       }
       return {minutes,nm:null};
     });
@@ -145,41 +133,35 @@ if(simMode){
     }
     c.restore();
   }
-  // The older weights' path, for comparison: a dashed line, broken where the ground hides it.
-  function paintDashes(c,camera,samples){
-    c.save();c.lineJoin='round';
-    for(const [color,width] of [[NIGHT,4.4],[OLD,2.6]]){
-      c.beginPath();let pen=false;
-      for(const p of samples){
-        const q=camera.project(p.lon,p.lat,p.alt),scene=q && (camera.scenePoint?.(q.x,q.y)??q);
-        if(!q || flightViewTerrainOccluded(scene.x,scene.y,q.z)){pen=false;continue;}
-        if(pen)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
-        pen=true;
+  // Where the model puts the aircraft at each time, and where it really was at the same time.
+  function paintSpots(c,camera,marks,older,compact){
+    const at=p=>{
+      const q=p && camera.project(p.lon,p.lat,p.alt);
+      if(!q)return null;
+      const scene=camera.scenePoint?.(q.x,q.y)??q;
+      return {x:q.x,y:q.y,hidden:flightViewTerrainOccluded(scene.x,scene.y,q.z)};
+    };
+    const labels=[];
+    marks.forEach((mark,i)=>{
+      const last=i===marks.length-1,r=(compact?3.5:6)+(last?1:0);
+      for(const [p,color,size,name] of [
+        [mark.actual,INK,r*.62,last?'actual':''],
+        [older?.[i],OLD,r*.85,last?'step 2,000':''],
+        [mark,PINK,r,older?(last?'step 16,000':''):mark.minutes+' min']]){
+        const q=at(p);
+        if(!q)continue;
+        c.globalAlpha=q.hidden?.35:1;
+        c.beginPath();c.arc(q.x,q.y,size,0,7);c.fillStyle=color;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
+        if(name && !compact)labels.push({...q,name,color});
       }
-      c.setLineDash([9,7]);c.globalAlpha=color===NIGHT?.4:1;c.strokeStyle=color;c.lineWidth=width;c.stroke();
-    }
-    c.restore();
-  }
-  // The end of each path: where the aircraft was at the chosen horizon, and where the model put it.
-  function paintEnds(c,camera,mark,old,compact){
-    if(!mark)return;
-    if(old){                                            // comparing: name the weights, and keep the labels apart
-      const ends=[[mark.actual,INK,'actual'],[mark,PINK,'step 16,000'],[old,OLD,'step 2,000']]
-        .map(([p,color,name])=>({p:p && camera.project(p.lon,p.lat,p.alt),color,name})).filter(e=>e.p).sort((a,b)=>a.p.y-b.p.y);
-      let y=-Infinity;
-      for(const {p,color,name} of ends){
-        c.beginPath();c.arc(p.x,p.y,compact?3.5:5,0,7);c.fillStyle=color;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
-        y=Math.max(p.y,y+15);
-        if(!compact)label(c,name,p.x+11,y,color);
-      }
-      return;
-    }
-    const said=camera.project(mark.lon,mark.lat,mark.alt),was=mark.actual && camera.project(mark.actual.lon,mark.actual.lat,mark.actual.alt);
-    const right=!was || !said || said.x>=was.x;
-    for(const [p,color,name,side] of [[was,INK,'actual',!right],[said,PINK,'predicted',right]]){
-      if(!p)continue;
-      c.beginPath();c.arc(p.x,p.y,compact?3.5:5,0,7);c.fillStyle=color;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
-      if(!compact)label(c,mark.minutes+' min '+name,p.x+(side?11:-11),p.y,color,side?'left':'right');
+    });
+    c.globalAlpha=1;
+    // Later times are further away and crowd together, so a label moves down until it is clear of the others.
+    const placed=[];
+    for(const l of labels.sort((a,b)=>a.y-b.y)){
+      let y=l.y;
+      while(placed.some(q=>Math.abs(q.x-l.x)<85 && Math.abs(q.y-y)<14))y+=3;
+      placed.push({x:l.x,y});label(c,l.name,l.x+12,y,l.color);
     }
   }
   const layers={cockpit:{canvas:document.createElement('canvas')},chase:{canvas:document.createElement('canvas')}};
@@ -199,10 +181,8 @@ if(simMode){
     pen.restore();
     const half=mode==='chase'?Math.min(16,camera.frame.span*.3):12,drop=mode==='chase'?2:9;
     paintRoad(pen,display,drawn.actual.filter(p=>!p.point.segment.kind),time,INK,half,drop);
-    paintRoad(pen,display,drawn.ahead,time,PINK,half,drop);
-    if(compared)paintDashes(pen,display,compared.ahead);
-    paintEnds(pen,display,drawn.marks.at(-1),compared?.marks.at(-1),width<520);
-    const names=showLabels;showLabels=false;           // other callsigns would cover the paths
+    paintSpots(pen,display,drawn.marks,compared?.marks,width<520);
+    const names=showLabels;showLabels=false;           // other callsigns would cover the path and the spots
     pen.save();paintFlightViewTraffic(pen,display,width,height,fix,regional,mode,[],null);pen.restore();
     showLabels=names;
     if(mode==='cockpit')paintWindshield(pen,width,height,camera.frame.aircraftClass==='Helicopter');
@@ -260,7 +240,7 @@ if(simMode){
       if((labelled.indexOf(id)>2 && k<700) || p.x<10 || p.y<10 || p.x>width-30 || p.y>height-10)continue;
       label(c,id,p.x+8,p.y-9,labelled.indexOf(id)<3?INK:SOFT);
     }
-    // Everyone else, with each one's predicted path at the chosen horizon.
+    // Everyone else, with each one's predicted position at the chosen horizon.
     mapHits=[];
     const others=[...regional.values()].filter(p=>p.segment.id!==fix.segment.id && !p.segment.kind && p.status!=='lastSeen');
     c.lineJoin=c.lineCap='round';
@@ -268,15 +248,15 @@ if(simMode){
       const q=xy(p.lon,p.lat);
       if(q.x<-20 || q.y<-20 || q.x>width+20 || q.y>height+20)continue;
       const row=forecastAt(p.segment.id,time);
-      if(row){
-        const line=[];
-        for(let t=time;t<=Math.min(time+minutes*60,row.points.at(-1).at);t+=15){const s=predicted(row,t);if(s)line.push(xy(s.lon,s.lat));}
-        c.globalAlpha=.32;c.strokeStyle=PINK;c.lineWidth=1.2;c.stroke(spine(line));c.globalAlpha=1;
+      const said=row?.points[horizons.indexOf(minutes)+1];
+      if(said && said.at>time){
+        const o=xy(said.lon,said.lat);
+        c.globalAlpha=.5;c.beginPath();c.arc(o.x,o.y,2.4,0,7);c.fillStyle=PINK;c.fill();c.globalAlpha=1;
       }
       glyph(c,q,p.bearing,4.6,SOFT);
       mapHits.push({id:p.segment.id,...q});
     }
-    // Where the aircraft has been, where it went, and where the model said it would go.
+    // Where the aircraft has been and where it went.
     const trail=[];
     for(let t=Math.max(0,time-180);t<=time;t+=6){const s=recorded(fix.segment.id,t);if(s)trail.push(xy(s.lon,s.lat));else trail.length=0;}
     trail.push(here);
@@ -286,10 +266,10 @@ if(simMode){
       const path=spine(samples.map(p=>xy(p.lon,p.lat)));
       c.strokeStyle=NIGHT;c.lineWidth=w+3;c.stroke(path);c.strokeStyle=color;c.lineWidth=w;c.stroke(path);
     };
-    line(drawn.actual,INK,2.4);line(drawn.ahead,PINK,2.4);
+    line(drawn.actual,INK,2.4);
     const last=drawn.marks.at(-1),old=compared?.marks.at(-1);
-    if(compared && compared.ahead.length>1){
-      c.setLineDash([7,5]);c.strokeStyle=OLD;c.lineWidth=2.2;c.stroke(spine(compared.ahead.map(p=>xy(p.lon,p.lat))));c.setLineDash([]);
+    for(const o of compared?.marks??[]){
+      const p=xy(o.lon,o.lat);c.beginPath();c.arc(p.x,p.y,o===old?4.5:3,0,7);c.fillStyle=OLD;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
     }
     for(const mark of drawn.marks){
       const p=xy(mark.lon,mark.lat),q=mark.actual && xy(mark.actual.lon,mark.actual.lat);
@@ -312,11 +292,10 @@ if(simMode){
         label(c,tag(old,'step 2,000'),o.x+(side(o)?10:-10),close?p.y+(o.y<p.y?-15:15):o.y,OLD,side(o)?'left':'right');
       }
     }
-    if(old){const o=xy(old.lon,old.lat);c.beginPath();c.arc(o.x,o.y,4.5,0,7);c.fillStyle=OLD;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();}
-    // The forecast that is due now: where the model said this aircraft would be at this moment.
+    // The forecast that has just come due: where the model said this aircraft would be, and where it was.
     if(due){
-      const p=xy(due.lon,due.lat),color=due.nm<=due.within?GOOD:MISS;
-      c.strokeStyle=color;c.lineWidth=2;c.beginPath();c.moveTo(p.x,p.y);c.lineTo(here.x,here.y);c.stroke();
+      const p=xy(due.said.lon,due.said.lat),q=xy(due.was.lon,due.was.lat),color=due.nm<=due.within?GOOD:MISS;
+      c.strokeStyle=color;c.lineWidth=1.6;c.setLineDash([3,3]);c.beginPath();c.moveTo(p.x,p.y);c.lineTo(q.x,q.y);c.stroke();c.setLineDash([]);c.lineWidth=2;
       c.beginPath();c.arc(p.x,p.y,6,0,7);c.fillStyle=NIGHT;c.fill();c.stroke();
     }
     glyph(c,here,fix.bearing,8.5,INK);
@@ -354,20 +333,15 @@ if(simMode){
     const {fix,waiting}=now,regional=trafficPositionsAt(time,false);
     const reports=waiting?adjacentFollowReports(focus,time):null;
     const poseTime=waiting?(reports.before||reports.after)?.at??time:time;
-    const drawn=waiting||fix.segment.kind?{forecast:null,actual:[],ahead:[],marks:[]}:paths(focus,time,minutes);
+    const drawn=waiting||fix.segment.kind?{forecast:null,actual:[],marks:[]}:paths(focus,time,minutes);
     const compared=compare && older && drawn.forecast?paths(focus,time,minutes,older):null;
-    // Fit the paths, easing between forecasts while playing.
-    const reach=clamp(1.2*Math.max(0,...[...drawn.actual,...drawn.ahead,...compared?.ahead??[]].map(p=>metresApart(fix,p)))/NM,2.5,90);
+    // Fit the path and the spots, easing between forecasts while playing.
+    const reach=clamp(1.2*Math.max(0,...[...drawn.actual,...drawn.marks,...compared?.marks??[]].map(p=>metresApart(fix,p)))/NM,2.5,90);
     fitted=running && fitted?fitted+(reach-fitted)*.04:reach;
     const radiusNm=mapView.radiusNm??fitted;
-    // The newest forecast made `minutes` ago, read at this very moment. The model's furthest point is 14:50 ahead,
-    // so at 15 minutes this is a forecast 14 to 15 minutes old.
-    let due=null;
-    if(!waiting && !fix.segment.kind){
-      const old=latest.get(focus)?.get(Math.floor(time/60)-Math.min(minutes,14));
-      const said=old && predicted(prepared(focus,old),time),truth=said && recorded(focus,time);
-      if(truth)due={...said,nm:metresApart(said,truth)/NM,within};
-    }
+    // The newest forecast made `minutes` ago, once its time has come.
+    const checked=waiting||fix.segment.kind?null:outcomes(focus,time).find(o=>o.minutes===minutes && o.nm!==null);
+    const due=checked?{...checked,within}:null;
     if(map)paintMap(map,fix,regional,drawn,compared,{...mapView,radiusNm},minutes,due);
     if(cockpit)paintFlight(cockpit,'cockpit',fix,regional,drawn,compared,look.cockpit,waiting,poseTime);
     if(chase)paintFlight(chase,'chase',fix,regional,drawn,compared,look.chase,waiting,poseTime);

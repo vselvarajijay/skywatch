@@ -21,7 +21,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 REPLAY = ROOT / "docs" / "assets" / "replay"
-NIGHT, LINE, INK, SOFT, PINK, GOOD, MISS = "#11131c", "#2a2f40", "#f3f4f9", "#a2a8bc", "#ff8acb", "#2bb0c0", "#e38c16"
+NIGHT, LINE, INK, SOFT, GOOD, MISS = "#11131c", "#2a2f40", "#f3f4f9", "#a2a8bc", "#2bb0c0", "#e38c16"
 KM_PER_NM, RIGHT_NM = 1.852, 3
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -53,7 +53,7 @@ for hour, old_hour in zip(doc["hours"], old["hours"]):
         for r, q in zip(rows, old_rows):
             flown = path(hour["tracks"][r["i"]], cutoff - 10, cutoff + 60 * a.minutes - 10)
             if len(flown):
-                drawn.append((flown, *(np.array(p).reshape(-1, 2)[:h + 1] / 100 for p in (q, r["p"]))))
+                drawn.append((flown, *(np.array(p).reshape(-1, 2)[h] / 100 for p in (q, r["p"]))))
         moments.append((len(drawn), hour["utc"], cutoff - 900, drawn))
 n, utc, after, drawn = max(moments, key=lambda m: m[0])
 when = np.datetime64(utc.replace(" ", "T")) + np.timedelta64(int(after), "s")
@@ -72,22 +72,21 @@ for k, (ax, name) in enumerate(zip(axes, ("Step 2,000", "Step 16,000")), 1):
         ax.plot([x0 / 100, x1 / 100], [y0 / 100, y1 / 100], color=INK, lw=2, zorder=2)
     err = []
     for item in drawn:
-        flown, said = item[0], np.r_[item[0][:1], item[k]]
-        err.append(np.hypot(*(said[-1] - flown[-1])) / KM_PER_NM)
+        flown, said = item[0], item[k]
+        err.append(np.hypot(*(said - flown[-1])) / KM_PER_NM)
         right = err[-1] <= RIGHT_NM
         ax.plot(*flown.T, color=INK, lw=1.3, alpha=0.75, zorder=3)
-        ax.plot(*said.T, color=PINK, lw=1.8, zorder=4)
-        ax.plot(*np.c_[said[-1], flown[-1]], color=GOOD if right else MISS, lw=1, ls=":", zorder=3)
-        ax.plot(*said[-1], marker="o" if right else "X", color=GOOD if right else MISS, ms=6.5, mec=NIGHT, mew=0.8, zorder=6)
+        ax.plot(*np.c_[said, flown[-1]], color=GOOD if right else MISS, lw=1.2, ls=":", zorder=3)
+        ax.plot(*said, marker="o" if right else "X", color=GOOD if right else MISS, ms=8, mec=NIGHT, mew=0.8, zorder=6)
         ax.plot(*flown[0], marker="o", color=INK, ms=3.5, zorder=5)
     err = np.array(err)
     ax.set_title(name, loc="left", fontsize=17, fontweight="bold", color=INK, pad=10)
     ax.set_title(f"typical miss {np.median(err):.1f} nm  ·  {np.sum(err <= RIGHT_NM)} of {n} within {RIGHT_NM} nm",
                  loc="right", fontsize=11.5, color=SOFT, pad=11)
     print(f"{name}: median {np.median(err):.2f} nm, {np.sum(err <= RIGHT_NM)} of {n} within {RIGHT_NM} nm")
-key = [plt.Line2D([], [], color=INK, lw=1.5, label="actual path"), plt.Line2D([], [], color=PINK, lw=2, label="forecast"),
-       plt.Line2D([], [], color=GOOD, marker="o", ls="", label=f"right: within {RIGHT_NM} nm at {a.minutes} min"),
-       plt.Line2D([], [], color=MISS, marker="X", ls="", label="wrong")]
+key = [plt.Line2D([], [], color=INK, lw=1.5, label="actual path"),
+       plt.Line2D([], [], color=GOOD, marker="o", ls="", label=f"forecast position, right (within {RIGHT_NM} nm)"),
+       plt.Line2D([], [], color=MISS, marker="X", ls="", label="forecast position, wrong")]
 fig.legend(handles=key, loc="lower left", bbox_to_anchor=(0.012, 0.004), ncols=4, frameon=False, labelcolor=SOFT, fontsize=11)
 fig.text(0.986, 0.024, f"{doc['name']}, {str(when).replace('T', ' ')} UTC, {a.minutes} minutes ahead", ha="right", color=SOFT, fontsize=11)
 fig.subplots_adjust(left=0.014, right=0.986, top=0.935, bottom=0.062, wspace=0.03)

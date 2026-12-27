@@ -176,7 +176,7 @@ The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the
 month at each held-out airport, and at San Francisco (a training region, on test-month days), with a forecast every minute for every airborne aircraft, each marked right or wrong as it
 comes due; `scripts/build_replay.py` runs the model and writes that data.
 [Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/) follows one flight at a time from above, from the
-cockpit and from behind, with its actual and predicted paths. Both can draw the step 2,000 forecasts for comparison.
+cockpit and from behind, with the path it flew and the positions the model predicted. Both can draw the step 2,000 forecasts for comparison.
 
 ## Research preview
 
@@ -222,7 +222,7 @@ scripts/             download_data.py; build_replay.py and build_sim_forecasts.p
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change
 docs/                the project site (GitHub Pages): the data, the encoder and how it was trained
-sim/                 Skywatch Sim: flights from above, cockpit and chase, with actual and predicted paths
+sim/                 Skywatch Sim: flights from above, cockpit and chase, with actual paths and predicted positions
 ```
 
 ```bash

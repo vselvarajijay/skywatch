@@ -170,8 +170,7 @@ select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-legend{position:absolute;left:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--soft);pointer-events:none;background:color-mix(in srgb,var(--bg) 78%,transparent);padding:6px 10px;border-radius:8px}
 .rp-legend span[hidden]{display:none!important}.rp-legend span{display:inline-flex;align-items:center;gap:7px}
 .rp-legend i{display:inline-block;width:22px;height:0;border-top:2px solid var(--hotink)}
-.rp-legend i.old{border-top:2px dashed var(--old)}.rp-legend i.act{border-top:1.5px dotted var(--ink)}.rp-legend i.trl{border-top:1.5px solid var(--soft)}
-.rp-legend i.gh{width:10px;height:10px;border:1.6px solid var(--hotink);border-radius:50%}
+.rp-legend i.act{border-top:1.5px dotted var(--ink)}.rp-legend i.trl{border-top:1.5px solid var(--soft)}
 @media(max-width:600px){.rp-clock{font-size:21px}.rp-date{display:none}.rp-legend{font-size:11.5px;gap:4px 12px;right:12px}.rp-over{padding:6px 10px}}
 .rp-tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12px "JetBrains Mono",monospace;white-space:nowrap}
 .rp-bar{display:flex;align-items:center;gap:12px;margin-top:12px}
@@ -202,9 +201,9 @@ select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-toggles label{display:flex;gap:10px;align-items:center;min-height:32px;cursor:pointer}
 .rp-toggles input{accent-color:var(--hot);width:17px;height:17px}
 .rp-card table{font-size:13.5px;margin:6px 0 8px}.rp-card th,.rp-card td{padding:5px 4px}
-.rp-card td.hot{color:var(--hotink);font-weight:600}
+.rp-card td{white-space:nowrap}.rp-card td.hot{color:var(--hotink);font-weight:600}
 .lede b.g,.rp-legend .g{color:var(--good)}.lede b.m,.rp-legend .m{color:var(--miss)}
-.rp-legend b.lg{font-size:13px;line-height:1}
+.rp-legend .h{color:var(--hotink)}.rp-legend .o{color:var(--old)}.rp-legend b.lg{font-size:13px;line-height:1}
 .st{font-weight:600}.st.hit{color:var(--good)}.st.miss{color:var(--miss)}
 .rp-acc-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
 .seg-sm{padding:2px}.seg-sm button{min-height:30px;padding:0 10px;font-size:13px}
@@ -263,7 +262,7 @@ footer h3{font-size:15px;color:var(--ink)}
   <div class="sec-head">
     <span class="kicker">Replay · held-out airports</span>
     <h2>Watch it forecast a busy hour</h2>
-    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>, and the pink ring is where the model expects the aircraft to be now. As each minute mark comes due it turns <b class="g">teal if the aircraft is within tolerance</b> or <b class="m">amber if it is not</b>, with a line to where it really was. Near minutes are mostly right; the error grows the further ahead it looks. These are the current weights, from training step 16,000. Tick <b>Compare with step 2,000</b> to draw what the first public weights said at the same moment.</p>
+    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Each pink spot is where the model expects an aircraft to be</b> at the time you choose. It forecasts positions, not the path between them. Every minute it forecasts again from the aircraft&rsquo;s real position and recent track. When a forecast comes due it is marked <b class="g">teal if it was within tolerance</b> or <b class="m">amber if it was not</b>, with a dotted line to where the aircraft really was. Near minutes are mostly right; the error grows the further ahead it looks. These are the current weights, from training step 16,000. Tick <b>Compare with step 2,000</b> to draw what the first public weights said at the same moment.</p>
     <p><a href="sim/">Open Skywatch Sim</a> to follow one flight from above, from the cockpit and from behind.</p>
   </div>
   <div id="replay-app">
@@ -278,10 +277,10 @@ footer h3{font-size:15px;color:var(--ink)}
     <div class="rp">
       <div>
         <div class="rp-map">
-          <canvas tabindex="0" aria-label="Top-down map of the airspace around the airport, with each aircraft, its recent trail, the model's forecast and its actual path" role="img"></canvas>
+          <canvas tabindex="0" aria-label="Top-down map of the airspace around the airport, with each aircraft, its recent trail, the model's forecast position and its actual path" role="img"></canvas>
           <div class="rp-over"><div class="rp-name"></div><div class="rp-clock">–</div><div class="rp-date"></div></div>
           <div class="rp-zoom"><button data-z="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button data-z="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button data-z="home" aria-label="Reset the view" title="Reset the view (0)"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></button></div>
-          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><b class="lg g">●</b>right</span><span><b class="lg m">✕</b>wrong</span><span><i class="act"></i>actual path</span><span class="old" hidden><i class="old"></i>step 2,000</span></div>
+          <div class="rp-legend"><span><b class="lg h">●</b>forecast position</span><span><b class="lg g">●</b>came due, right</span><span><b class="lg m">✕</b>came due, wrong</span><span><i class="act"></i>actual path</span><span class="old" hidden><b class="lg o">■</b>step 2,000</span></div>
           <div class="rp-tip" hidden></div>
         </div>
         <div class="rp-bar">
@@ -317,7 +316,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every minute; the map shows one forecast every 1, 5, 10 or 15 minutes, as far ahead as it draws, so that each one plays out in full. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
+        <p class="rp-small">Select an aircraft to see its forecast at every time up to the one chosen. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>
@@ -673,7 +672,7 @@ footer h3{font-size:15px;color:var(--ink)}
   <h3 style="margin-top:34px">Why we think it happens</h3>
   <div class="grid2">
     <div class="card"><span class="tag">Before the turn</span><h3>Little says a turn is coming</h3><p class="soft">A turn onto final or after takeoff usually does not show in the track until it begins. What would give it away is the runway, the procedure, the destination, or where the aircraft ahead turned. The first three are not inputs. The last two hours of traffic reach the forecast only as a summary of the whole airspace, so an aircraft cannot look up where the one before it turned.</p></div>
-    <div class="card"><span class="tag">During the turn</span><h3>One best guess blends the options</h3><p class="soft">The main forecast is a single point at each horizon. When an aircraft could turn or carry on, that point tends to land in between: slightly bent, and wrong either way. The model also gives five alternative positions at 5, 10 and 15 minutes, but none at 1 and 2, and the maps on this site do not show them.</p></div>
+    <div class="card"><span class="tag">During the turn</span><h3>It gives positions, not a path</h3><p class="soft">The model says where an aircraft will be at 1, 2, 5, 10 and 15 minutes and nothing about the way there, so a turn between two of those times never shows. The main forecast is a single point at each horizon. When an aircraft could turn or carry on, that point tends to land in between: slightly bent, and wrong either way. The model also gives five alternative positions at 5, 10 and 15 minutes, but none at 1 and 2, and the maps on this site do not show them.</p></div>
   </div>
 
   <h3 style="margin-top:34px">Ideas for fixing it</h3>

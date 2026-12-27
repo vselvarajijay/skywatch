@@ -1,7 +1,7 @@
-/* Airspace replay: one busy hour at a held-out airport, with Skywatch-1's forecasts (the data has one every
-   minute; the replay shows one every 1, 5, 10 or 15, as far ahead as it draws, so every horizon comes due on screen).
-   As each horizon comes due the forecast point is marked right (teal dot) or wrong (amber cross, with a line to
-   where the aircraft really was), against a tolerance in nautical miles.
+/* Airspace replay: a busy hour of traffic with Skywatch-1's forecasts. The model gives positions at 1, 2, 5, 10 and 15
+   minutes, not a path, so the map draws spots and never joins them. Each minute brings a new forecast from the
+   aircraft's real position. When a forecast comes due it is marked right (teal dot) or wrong (amber cross), with a
+   dotted line to where the aircraft really was, against a tolerance in nautical miles.
    Data: assets/replay/<region>.json, written by scripts/build_replay.py. Positions are in 10 m units east and
    north of the airport, altitudes in 100 ft. */
 (() => {
@@ -20,7 +20,6 @@ let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visib
 let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, showOld = false, hz = 3, tolNm = 3;
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
-const every = () => Math.max(1, Math.round(MIN[hz] * 60 / (hour.cutoffs[1] - hour.cutoffs[0])));   // cutoffs between forecasts shown
 let W = 0, Hh = 0, dpr = 1, colors = {};
 
 function readColors() {
@@ -61,6 +60,7 @@ function prepare(d, old) {
         f.err.forEach((e, k) => { if (e) h.scores.push({t: c + LEAD[k], k, m: e[0], s: e[1], o: e[2]}); });
       });
     });
+    h.of = h.forecasts.map((row) => new Map(row.map((f) => [f.i, f])));
     h.scores.sort((a, b) => a.t - b.t);
     h.end = h.cutoffs[0] + 3600;
   });
@@ -80,8 +80,14 @@ function at(tr, s) {                                  // [x km, y km, alt ft, on
 
 function cutoffIndex() {
   let j = -1;
-  for (let k = 0; k < hour.cutoffs.length; k += every()) if (hour.cutoffs[k] <= T) j = k;
+  for (let k = 0; k < hour.cutoffs.length; k++) if (hour.cutoffs[k] <= T) j = k;
   return j;
+}
+// the newest forecast already due at horizon k, if it came due in the last minute: its index in the cutoffs, or -1
+function dueIndex(k) {
+  let j = -1;
+  for (let n = 0; n < hour.cutoffs.length; n++) if (hour.cutoffs[n] + LEAD[k] <= T) j = n;
+  return j >= 0 && T - hour.cutoffs[j] - LEAD[k] < 60 ? j : -1;
 }
 
 /* ---------- drawing ---------- */
@@ -168,63 +174,41 @@ function draw() {
     ctx.globalAlpha = 0.45 * dim(i); line(pts); ctx.stroke();
   }
 
-  // forecasts of the latest cutoff
+  // where each aircraft really goes from now to the chosen horizon
+  if (showActual) for (const f of fc) {
+    const tr = hour.tracks[f.i], pts = [];
+    for (let s = T; s <= c + LEAD[hz]; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); else if (pts.length) break; }
+    const q = at(tr, c + LEAD[hz]); if (q && pts.length) pts.push(q);
+    ctx.globalAlpha = 0.55 * dim(f.i); ctx.strokeStyle = colors.ink; ctx.lineWidth = 1; ctx.setLineDash([1.5, 3]);
+    line(pts); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  // the forecast that has just come due: right or wrong, with a line to where the aircraft was at that time
+  const dj = dueIndex(hz);
+  for (const f of dj >= 0 ? hour.forecasts[dj] : []) {
+    const q = f.act[hz], e = f.err[hz];
+    if (!q || !e) continue;
+    const hit = e[0] <= tolKm(), big = f.i === focus, X = sx(f.p[hz][0]), Y = sy(f.p[hz][1]);
+    ctx.globalAlpha = dim(f.i); ctx.strokeStyle = ctx.fillStyle = hit ? colors.good : colors.miss;
+    ctx.lineWidth = big ? 1.6 : 1.1; ctx.setLineDash([3, 3]);
+    line([f.p[hz], q]); ctx.stroke(); ctx.setLineDash([]);
+    if (hit) spot(X, Y, big ? 4.5 : 3.4);
+    else { const r = big ? 5 : 3.6; ctx.lineWidth = big ? 2.4 : 2; ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke(); }
+  }
+
+  // the newest forecast: a spot at the chosen horizon, and at the nearer ones too for the aircraft in focus
   for (const f of fc) {
-    const a = dim(f.i);
-    if (!f.start) continue;
-    const tr = hour.tracks[f.i];
-    if (showActual) {                                     // where it really went over the forecast's 15 minutes
-      const pts = [];
-      for (let s = c - 10; s <= c + LEAD[hz] + 1; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); else if (pts.length) break; }
-      ctx.globalAlpha = 0.55 * a; ctx.strokeStyle = colors.ink; ctx.lineWidth = 1; ctx.setLineDash([1.5, 3]);
-      line(pts); ctx.stroke(); ctx.setLineDash([]);
-    }
-    if (showStraight) {
-      ctx.globalAlpha = 0.6 * a; ctx.strokeStyle = colors.soft; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
-      line([f.start, f.s[hz]]); ctx.stroke(); ctx.setLineDash([]);
-    }
-    if (showOld) {                                         // the first weights' forecast of the same moment
-      ctx.globalAlpha = (focus >= 0 && f.i !== focus ? 0.12 : f.i === focus ? 1 : 0.7); ctx.strokeStyle = ctx.fillStyle = colors.old;
-      ctx.lineWidth = f.i === focus ? 2.2 : 1.4; ctx.setLineDash([5, 4]);
-      line([f.start, ...f.o.slice(0, hz + 1)]); ctx.stroke(); ctx.setLineDash([]);
-      if (f.i === focus) for (const e of f.o.slice(0, hz + 1)) ctx.fillRect(sx(e[0]) - 3.2, sy(e[1]) - 3.2, 6.4, 6.4);
-    }
-    // the forecast: pink while pending; each leg takes the colour of the horizon it ends at once that is due
-    const fa = focus >= 0 ? (f.i === focus ? 1 : 0.22) : 0.9, wide = f.i === focus ? 2.6 : 1.7;
-    const pts = [f.start, ...f.p.slice(0, hz + 1)];
-    const st = pts.slice(1).map((_, k) => status(f, c, k));
-    for (let k = 0; k < st.length; k++) {
-      ctx.globalAlpha = fa; ctx.lineWidth = wide;
-      ctx.strokeStyle = st[k] === 'hit' ? colors.good : st[k] === 'miss' ? colors.miss : st[k] === 'gone' ? colors.soft : colors.hotink;
-      line([pts[k], pts[k + 1]]); ctx.stroke();
-    }
-    st.forEach((v, k) => {
-      const p = f.p[k], X = sx(p[0]), Y = sy(p[1]);
-      ctx.globalAlpha = fa;
-      if (v === 'miss') {                                   // the miss: a cross at the forecast, a line to the truth
-        const q = f.act[k];
-        ctx.strokeStyle = colors.miss; ctx.lineWidth = 1.2; ctx.setLineDash([3, 3]);
-        ctx.beginPath(); ctx.moveTo(X, Y); ctx.lineTo(sx(q[0]), sy(q[1])); ctx.stroke(); ctx.setLineDash([]);
-        const r = f.i === focus ? 5 : 3.6;
-        ctx.lineWidth = f.i === focus ? 2.4 : 2;
-        ctx.beginPath(); ctx.moveTo(X - r, Y - r); ctx.lineTo(X + r, Y + r); ctx.moveTo(X + r, Y - r); ctx.lineTo(X - r, Y + r); ctx.stroke();
-      } else {
-        ctx.fillStyle = v === 'hit' ? colors.good : v === 'gone' ? colors.soft : colors.hotink;
-        ctx.beginPath(); ctx.arc(X, Y, v === 'hit' ? (f.i === focus ? 4.5 : 3.4) : (f.i === focus ? 3 : 2), 0, 7); ctx.fill();
-        if (v === 'hit') { ctx.strokeStyle = colors.bg; ctx.lineWidth = 1.2; ctx.stroke(); }
-      }
-    });
-    if (f.i === focus && hz >= 3) {                         // the 10-minute spread
-      const r = f.r * km2px();
-      ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(sx(f.p[3][0]), sy(f.p[3][1]), r, 0, 7); ctx.fill();
+    const big = f.i === focus;
+    if (big && hz >= 3) {                                   // the 10-minute spread
+      ctx.strokeStyle = ctx.fillStyle = colors.hotink;
+      ctx.globalAlpha = 0.14; ctx.beginPath(); ctx.arc(sx(f.p[3][0]), sy(f.p[3][1]), f.r * km2px(), 0, 7); ctx.fill();
       ctx.globalAlpha = 0.6; ctx.lineWidth = 1; ctx.stroke();
     }
-    // where the model expected the aircraft to be now
-    const g = ghost(f, c);
-    if (g) {
-      ctx.globalAlpha = (focus >= 0 && f.i !== focus ? 0.25 : 1);
-      ctx.strokeStyle = colors.hotink; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(sx(g[0]), sy(g[1]), 4.2, 0, 7); ctx.stroke();
+    for (let k = big ? 0 : hz; k <= hz; k++) {
+      ctx.globalAlpha = dim(f.i);
+      if (showStraight) { ctx.strokeStyle = colors.soft; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.arc(sx(f.s[k][0]), sy(f.s[k][1]), 3, 0, 7); ctx.stroke(); }
+      if (showOld) { const r = big ? 3.8 : 2.7; ctx.fillStyle = colors.old; ctx.fillRect(sx(f.o[k][0]) - r, sy(f.o[k][1]) - r, 2 * r, 2 * r); }
+      ctx.fillStyle = colors.hotink; spot(sx(f.p[k][0]), sy(f.p[k][1]), big ? 5 : 3.4);
     }
   }
 
@@ -238,25 +222,22 @@ function draw() {
     if (q[3]) { ctx.fillStyle = colors.soft; ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), 1.6, 0, 7); ctx.fill(); continue; }
     glyph(q, hd, i === focus ? 7.5 : byTrack.has(i) ? 5.8 : 4.6, byTrack.has(i) || i === focus ? colors.ink : colors.soft, true);
   }
+  // times beside the spots of the aircraft in focus, leaving out any that would overlap
+  const f = byTrack.get(focus), used = [];
+  if (f) for (let k = hz; k >= 0; k--) {
+    const X = sx(f.p[k][0]) + 9, Y = sy(f.p[k][1]) + 4;
+    if (used.some(([x, y]) => Math.abs(x - X) < 48 && Math.abs(y - Y) < 13)) continue;
+    used.push([X, Y]);
+    ctx.globalAlpha = 1; ctx.font = '600 11.5px "JetBrains Mono", monospace'; ctx.lineJoin = 'round';
+    ctx.strokeStyle = colors.bg; ctx.lineWidth = 3.5; ctx.strokeText(`${MIN[k]} min`, X, Y);
+    ctx.fillStyle = colors.hotink; ctx.fillText(`${MIN[k]} min`, X, Y);
+  }
   ctx.globalAlpha = 1;
   hud(j, c, fc);
 }
-
-function status(f, c, k) {
-  if (T < c + LEAD[k]) return 'pending';
-  const e = f.err[k];
-  if (!e) return 'gone';                                    // not heard at that time: landed or left coverage
-  return e[0] <= tolKm() ? 'hit' : 'miss';
-}
-
-function ghost(f, c) {
-  const dt = T - c;
-  if (dt < 0 || dt > LEAD[hz]) return null;
-  const ts = [-10, ...LEAD], ps = [f.start, ...f.p];
-  for (let k = 0; k < ts.length - 1; k++) {
-    if (dt <= ts[k + 1]) { const w = (dt - ts[k]) / (ts[k + 1] - ts[k]); return [ps[k][0] + (ps[k + 1][0] - ps[k][0]) * w, ps[k][1] + (ps[k + 1][1] - ps[k][1]) * w]; }
-  }
-  return null;
+function spot(X, Y, r) {                                    // a filled dot in the current colour, edged in the background's
+  ctx.beginPath(); ctx.arc(X, Y, r, 0, 7); ctx.fill();
+  ctx.strokeStyle = colors.bg; ctx.lineWidth = 1.2; ctx.stroke();
 }
 
 /* ---------- read-outs ---------- */
@@ -266,7 +247,7 @@ const median = (a) => { if (!a.length) return NaN; const b = [...a].sort((x, y) 
 let lastHud = '';
 function hud(j, c, fc) {
   const airborne = hour.tracks.reduce((n, tr) => { const q = at(tr, T); return n + (q && !q[3] ? 1 : 0); }, 0);
-  const nj = j + every(), next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
+  const nj = j + 1, next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
   const key = [Math.floor(T), j, sel, hover, hz, tolNm, showOld].join();
   if (key === lastHud) return; lastHud = key;
   $('.rp-clock').textContent = fmtClock(T, 's');
@@ -304,15 +285,13 @@ function card(fc, c) {
   el.hidden = false;
   let h = `<div class="rp-card-h"><b class="mono">${tr.id.toUpperCase()}</b><span>${q ? (q[3] ? 'on the ground' : `${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
   if (f) {
-    h += '<table><tr><th>ahead</th><th>forecast</th><th class="n">step 2,000</th><th class="n">straight</th></tr>';
+    h += '<table><tr><th>ahead</th><th>miss</th><th class="n">2,000</th><th class="n">straight</th></tr>';
     MIN.slice(0, hz + 1).forEach((mm, k) => {
-      const v = status(f, c, k), e = f.err[k];
-      const cell = v === 'pending' ? '<span class="soft">…</span>' : v === 'gone' ? '<span class="soft">not heard</span>'
-        : `<span class="st ${v}">${v === 'hit' ? '✓ right' : '✗ off'}</span> ${(e[0] / 1.852).toFixed(1)} nm`;
-      const o = v === 'pending' || !e ? '–' : `${e[2] <= tolKm() ? '✓' : '✗'} ${(e[2] / 1.852).toFixed(1)} nm`;
-      h += `<tr><td>${mm} min</td><td>${cell}</td><td class="n">${o}</td><td class="n">${v === 'pending' || !e ? '–' : (e[1] / 1.852).toFixed(1) + ' nm'}</td></tr>`;
+      const d = dueIndex(k), e = d >= 0 ? hour.of[d].get(i)?.err[k] : null;
+      const nm = (v) => `${(v / 1.852).toFixed(1)} nm`, ok = e && e[0] <= tolKm();
+      h += `<tr><td>${mm} min</td><td>${e ? `<span class="st ${ok ? 'hit' : 'miss'}">${ok ? '✓' : '✗'}</span> ${nm(e[0])}` : '<span class="soft">–</span>'}</td><td class="n">${e ? nm(e[2]) : '–'}</td><td class="n">${e ? nm(e[1]) : '–'}</td></tr>`;
     });
-    h += `</table><p>Forecast issued at ${fmtClock(c)}. Right means within ${tolNm} nm of where the aircraft really was.</p>`;
+    h += `</table><p>How far off the latest forecast to come due was, for each time ahead. The spots ahead of it are from the forecast made at ${fmtClock(c)}.</p>`;
   } else h += '<p>No forecast for this aircraft at the last cutoff: the model forecasts aircraft airborne and heard in the minute before it.</p>';
   el.innerHTML = h;
 }

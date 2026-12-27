@@ -13,13 +13,13 @@ const {chromium}=require('playwright-core');
     await page.goto(home+'?play=0&flight=acfc6b&t=7980');
     await page.waitForSelector('body[data-painted]',{timeout:90000});
     const settle=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(done))));
-    // Pixels near the brand pink in each view: the predicted path has to be there.
+    // Pixels near the brand pink in each view: the predicted positions have to be there.
     const pink=id=>page.evaluate(id=>{
       const c=document.getElementById(id),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;
       for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-255)<12 && Math.abs(d[i+1]-138)<16 && Math.abs(d[i+2]-203)<16)n++;
       return n;
     },id);
-    for(const id of ['map','cockpit','chase'])assert(await pink(id)>20,id+' shows no predicted path');
+    for(const id of ['map','cockpit','chase'])assert(await pink(id)>20,id+' shows no predicted position');
     assert.equal(await page.textContent('#callsign'),'SKW6007');
     const scores=await page.$$eval('#scores li',list=>list.map(li=>li.className));
     assert.deepEqual(scores.slice(0,2),['hit','miss']);
@@ -46,7 +46,7 @@ const {chromium}=require('playwright-core');
     assert.equal(await page.evaluate(()=>skywatch.flight),other);
     for(const n of [1,2,3,4]){await page.click(`#ahead button:nth-child(${n})`);await settle();}
 
-    // Comparing adds the older weights' path to all three views and their results to the strip.
+    // Comparing adds the older weights' positions to all three views and their results to the strip.
     await page.selectOption('#flight','scene3');await settle();
     const violet=id=>page.evaluate(id=>{
       const c=document.getElementById(id),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;
@@ -55,7 +55,7 @@ const {chromium}=require('playwright-core');
     },id);
     assert.equal(await violet('map'),0);
     await page.click('#compare');await page.waitForSelector('#compare[aria-pressed=true]');await settle();
-    for(const id of ['map','cockpit','chase'])assert(await violet(id)>10,id+' shows no step 2,000 path');
+    for(const id of ['map','cockpit','chase'])assert(await violet(id)>10,id+' shows no step 2,000 position');
     assert.match(await page.textContent('#scores li:first-child small'),/nm/);
     await page.click('#compare');await settle();
     assert.equal(await violet('map'),0);

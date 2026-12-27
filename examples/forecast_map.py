@@ -53,7 +53,7 @@ pick = np.flatnonzero(fresh)[np.argsort(-cur[fresh, 3])][:a.aircraft]
 for n, i in enumerate(pick):
     c = plt.cm.tab10(n % 10)
     ax.plot(x[i, valid[i], F["x_km"]], x[i, valid[i], F["y_km"]], color=c, lw=1.6, zorder=2)
-    ax.plot(*np.r_[cur[i:i + 1, :2], pos[i, :, :2]].T, color=c, lw=2, ls="--", marker="o", ms=3, zorder=4)
+    ax.scatter(*pos[i, :, :2].T, color=c, s=22, edgecolor="w", lw=0.6, zorder=4)    # positions, not a path
     t = cur[i, :2] + true[i, ok[i], :2]
     ax.plot(*np.r_[cur[i:i + 1, :2], t].T, color=c, lw=1.2, ls=":", zorder=3)
     ax.scatter(*t[-1:].T, color=c, marker="x", s=30, zorder=5)
@@ -66,7 +66,7 @@ ax.annotate(region.upper(), (0, 0), xytext=(6, -12), textcoords="offset points",
 ax.set(xlim=(-a.extent, a.extent), ylim=(-a.extent, a.extent), aspect="equal",
        xlabel="km east of the airport", ylabel="km north of the airport")
 t0 = np.datetime64(int(batch["t0"][0]), "s")
-ax.set_title(f"{region.upper()} {t0} UTC: last 15 min (solid), forecast to 15 min (dashed),\n"
+ax.set_title(f"{region.upper()} {t0} UTC: last 15 min (solid), forecast positions at 1, 2, 5, 10 and 15 min (dots),\n"
              "actual path (dotted, x = last known point), 10-minute spread (shaded)", fontsize=9)
 fig.tight_layout()
 fig.savefig(a.out)
