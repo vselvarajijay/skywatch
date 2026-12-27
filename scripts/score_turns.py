@@ -2,7 +2,7 @@
 
     python scripts/score_turns.py
 
-Reads docs/assets/replay/{sea,bos,hnl}.json (written by build_replay.py): six busy test-month hours at the held-out
+Reads docs/assets/replay/{sea,bos,hnl}.json and the step-2000 forecasts beside them (written by build_replay.py): six busy test-month hours at the held-out
 airports, with a forecast every minute. A forecast is scored if the aircraft was tracked and airborne all the way
 to the horizon. Groups, from headings measured over 40 s:
 
@@ -63,22 +63,23 @@ def group(track: Track, cutoff: float, end: float):
 scores: dict[tuple, list] = {}
 for region in ("sea", "bos", "hnl"):
     doc = json.loads((REPLAY / f"{region}.json").read_text())
-    for hour in doc["hours"]:
+    old = json.loads((REPLAY / f"{region}-step-2000.json").read_text())["hours"]
+    for hour, old_hour in zip(doc["hours"], old):
         tracks = [Track(t, doc["track_step_s"]) for t in hour["tracks"]]
-        for cutoff, rows in zip(hour["cutoffs"], hour["forecasts"]):
-            for r in rows:
+        for cutoff, rows, old_rows in zip(hour["cutoffs"], hour["forecasts"], old_hour):
+            for r, q in zip(rows, old_rows):
                 for h, minutes in enumerate(doc["horizons_min"]):
                     end = cutoff + 60 * minutes - 10
                     truth = tracks[r["i"]].at(end)
                     g = group(tracks[r["i"]], cutoff, end) if truth is not None else None
                     if g:
-                        err = [np.hypot(*(np.array(r[k][2 * h:2 * h + 2]) / 100 - truth)) / KM_PER_NM for k in "ps"]
+                        err = [np.hypot(*(np.array(p[2 * h:2 * h + 2]) / 100 - truth)) / KM_PER_NM for p in (r["p"], r["s"], q)]
                         scores.setdefault((minutes, g), []).append(err)
 
-print(f"{'ahead':>6}  {'group':<16}{'forecasts':>10}{'share':>7}{'model nm':>10}{'line nm':>9}{'model within 3 nm':>19}")
+print(f"{'ahead':>6}  {'group':<16}{'forecasts':>10}{'share':>7}{'model nm':>10}{'line nm':>9}{'model within 3 nm':>19}{'step 2,000 nm':>15}")
 for minutes in doc["horizons_min"]:
     total = sum(len(scores.get((minutes, g), [])) for g in GROUPS)
     for g in GROUPS:
         e = np.array(scores[minutes, g])
         print(f"{minutes:>3} min  {g:<16}{len(e):>10,}{len(e) / total:>7.0%}{np.median(e[:, 0]):>10.2f}"
-              f"{np.median(e[:, 1]):>9.2f}{np.mean(e[:, 0] <= 3):>19.0%}")
+              f"{np.median(e[:, 1]):>9.2f}{np.mean(e[:, 0] <= 3):>19.0%}{np.median(e[:, 2]):>15.2f}")

@@ -8,6 +8,7 @@ Each view draws the path the aircraft flew in white and the path
 
 - Pick a flight from the menu, or click any aircraft in the top-down view.
 - **Predict ahead** sets how far the paths reach: 1, 5, 10 or 15 minutes.
+- **Compare step 2,000** adds, in dashed violet, what the first public weights predicted for the same moment.
 - Click the name of a small view to make it the large one. Drag to look around or to move the map, scroll to zoom,
   double-click to reset.
 - Under the views, each forecast that has come due is marked right (within 3 nm) or wrong. In the top-down view,
@@ -38,7 +39,8 @@ python3 -m http.server 8873 --bind 127.0.0.1        # then open http://127.0.0.1
 | `index.html`, `src/skywatch-sim.js`, `src/skywatch-sim.css` | the page: clock, flights, cameras and controls |
 | `src/skywatch-engine.js` | paints the three views and both paths |
 | `engine.html` | the built engine, with the recording and scenery inside; loaded in a hidden frame |
-| `data/skywatch-forecasts.json` | the forecasts, written by [`scripts/build_sim_forecasts.py`](../scripts/build_sim_forecasts.py) |
+| `data/skywatch-forecasts.json` | the forecasts of the current weights (step 16,000), written by [`scripts/build_sim_forecasts.py`](../scripts/build_sim_forecasts.py) |
+| `data/skywatch-forecasts-step-2000.json` | the same from the first public weights (`--revision step-2000`) |
 | `city-buildings/` | detailed building tiles, loaded near the aircraft |
 | everything else | [OpenFlightPath](OPENFLIGHTPATH.md), the flight replay the engine comes from, with its data tools |
 

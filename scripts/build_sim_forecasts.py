@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from skywatch import config
+from skywatch import config, hub
 from skywatch import inference as sw
 from skywatch.data.window import F
 
@@ -36,10 +36,11 @@ WINDOW_S = 900
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--prepared", required=True, help="folder of bay_area shards windowed every minute")
 ap.add_argument("--device", default="cpu")
+ap.add_argument("--revision", default=None, help="tag of the weights on Hugging Face, such as step-2000 (default: the latest)")
 ap.add_argument("--out", default=str(ROOT / "sim" / "data" / "skywatch-forecasts.json"))
 a = ap.parse_args()
 
-model = sw.load(device=a.device)
+model = sw.load(hub.download_model(revision=a.revision), device=a.device)
 K = model.K
 mean, std = (np.array(model.release["stats"][k], np.float32) for k in ("mean", "std"))
 ref = sw.region("bay_area").ref

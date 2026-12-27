@@ -17,7 +17,7 @@ const cache = {};
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let D = null, hour = null, T = 0, playing = !reduce, speed = 30, last = 0, visible = true;
-let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, hz = 3, tolNm = 3;
+let half = 40, cx = 0, cy = 0, sel = -1, hover = -1, showActual = true, showStraight = false, showOld = false, hz = 3, tolNm = 3;
 const MIN = [1, 2, 5, 10, 15];
 const tolKm = () => tolNm * 1.852;
 const every = () => Math.max(1, Math.round(MIN[hz] * 60 / (hour.cutoffs[1] - hour.cutoffs[0])));   // cutoffs between forecasts shown
@@ -26,20 +26,21 @@ let W = 0, Hh = 0, dpr = 1, colors = {};
 function readColors() {
   const cs = getComputedStyle(document.documentElement);
   const v = (n) => cs.getPropertyValue(n).trim();
-  colors = {bg: v('--bg'), ink: v('--ink'), soft: v('--soft'), line: v('--line'), hot: v('--hot'), hotink: v('--hotink'), good: v('--good'), miss: v('--miss')};
+  colors = {bg: v('--bg'), ink: v('--ink'), soft: v('--soft'), line: v('--line'), hot: v('--hot'), hotink: v('--hotink'), good: v('--good'), miss: v('--miss'), old: v('--old')};
 }
 
 /* ---------- data ---------- */
 async function load(region) {
   if (!cache[region]) {
-    const r = await fetch(`assets/replay/${region}.json`);
-    cache[region] = prepare(await r.json());
+    const [d, old] = await Promise.all([region, `${region}-step-2000`].map(async (f) => (await fetch(`assets/replay/${f}.json`)).json()));
+    cache[region] = prepare(d, old);
   }
   return cache[region];
 }
 
-function prepare(d) {
-  for (const h of d.hours) {
+// old: the first weights' positions (step 2,000) for the same forecasts, in the same order
+function prepare(d, old) {
+  d.hours.forEach((h, n) => {
     const step = d.track_step_s;
     for (const t of h.tracks) {            // dense arrays on the 20 s grid, NaN where not heard
       const k0 = t.t[0], n = t.t[t.t.length - 1] - k0 + 1;
@@ -51,18 +52,18 @@ function prepare(d) {
     h.scores = [];
     h.forecasts.forEach((row, j) => {
       const c = h.cutoffs[j];
-      for (const f of row) {
-        f.p = toPts(f.p); f.s = toPts(f.s);
+      row.forEach((f, m) => {
+        f.p = toPts(f.p); f.s = toPts(f.s); f.o = toPts(old.hours[n][j][m]);
         const tr = h.tracks[f.i];
         f.start = at(tr, c - 10);
         f.act = LEAD.map((L) => at(tr, c + L));
-        f.err = LEAD.map((L, k) => { const q = f.act[k]; return q ? [Math.hypot(f.p[k][0] - q[0], f.p[k][1] - q[1]), Math.hypot(f.s[k][0] - q[0], f.s[k][1] - q[1])] : null; });
-        f.err.forEach((e, k) => { if (e) h.scores.push({t: c + LEAD[k], k, m: e[0], s: e[1]}); });
-      }
+        f.err = LEAD.map((L, k) => { const q = f.act[k]; return q ? [Math.hypot(f.p[k][0] - q[0], f.p[k][1] - q[1]), Math.hypot(f.s[k][0] - q[0], f.s[k][1] - q[1]), Math.hypot(f.o[k][0] - q[0], f.o[k][1] - q[1])] : null; });
+        f.err.forEach((e, k) => { if (e) h.scores.push({t: c + LEAD[k], k, m: e[0], s: e[1], o: e[2]}); });
+      });
     });
     h.scores.sort((a, b) => a.t - b.t);
     h.end = h.cutoffs[0] + 3600;
-  }
+  });
   return d;
 }
 const toPts = (a) => { const o = []; for (let i = 0; i < a.length; i += 2) o.push([a[i] / 100, a[i + 1] / 100]); return o; };
@@ -182,6 +183,12 @@ function draw() {
       ctx.globalAlpha = 0.6 * a; ctx.strokeStyle = colors.soft; ctx.lineWidth = 1.2; ctx.setLineDash([6, 5]);
       line([f.start, f.s[hz]]); ctx.stroke(); ctx.setLineDash([]);
     }
+    if (showOld) {                                         // the first weights' forecast of the same moment
+      ctx.globalAlpha = (focus >= 0 && f.i !== focus ? 0.12 : f.i === focus ? 1 : 0.7); ctx.strokeStyle = ctx.fillStyle = colors.old;
+      ctx.lineWidth = f.i === focus ? 2.2 : 1.4; ctx.setLineDash([5, 4]);
+      line([f.start, ...f.o.slice(0, hz + 1)]); ctx.stroke(); ctx.setLineDash([]);
+      if (f.i === focus) for (const e of f.o.slice(0, hz + 1)) ctx.fillRect(sx(e[0]) - 3.2, sy(e[1]) - 3.2, 6.4, 6.4);
+    }
     // the forecast: pink while pending; each leg takes the colour of the horizon it ends at once that is due
     const fa = focus >= 0 ? (f.i === focus ? 1 : 0.22) : 0.9, wide = f.i === focus ? 2.6 : 1.7;
     const pts = [f.start, ...f.p.slice(0, hz + 1)];
@@ -260,7 +267,7 @@ let lastHud = '';
 function hud(j, c, fc) {
   const airborne = hour.tracks.reduce((n, tr) => { const q = at(tr, T); return n + (q && !q[3] ? 1 : 0); }, 0);
   const nj = j + every(), next = nj < hour.cutoffs.length ? hour.cutoffs[nj] - T : null;
-  const key = [Math.floor(T), j, sel, hover, hz, tolNm].join();
+  const key = [Math.floor(T), j, sel, hover, hz, tolNm, showOld].join();
   if (key === lastHud) return; lastHud = key;
   $('.rp-clock').textContent = fmtClock(T, 's');
   $('.rp-date').textContent = new Intl.DateTimeFormat('en-US', {timeZone: (D.timezone || ZONES[D.region]), weekday: 'short', month: 'short', day: 'numeric', year: 'numeric'}).format(new Date((hour.start + T) * 1000));
@@ -282,10 +289,10 @@ function accuracy() {
   $('[data-v=acc]').innerHTML = MIN.map((mm, k) => {
     const d = hour.scores.filter((s) => s.k === k && s.t <= T);
     n += d.length;
-    if (!d.length) return `<tr><td>${mm} min</td><td><div class="accbar"><i style="width:0"></i><span>not due yet</span></div></td><td class="n">–</td></tr>`;
-    const pm = d.filter((s) => s.m <= tol).length / d.length, ps = d.filter((s) => s.s <= tol).length / d.length;
-    const tip = `${Math.round(pm * 100)}% of ${d.length} forecasts within ${tolNm} nm; median error ${median(d.map((s) => s.m)).toFixed(1)} km (straight line ${median(d.map((s) => s.s)).toFixed(1)} km)`;
-    return `<tr title="${tip}"><td>${mm} min</td><td><div class="accbar"><i style="width:${pm * 100}%"></i><span>${Math.round(pm * 100)}%</span></div></td><td class="n">${Math.round(ps * 100)}%</td></tr>`;
+    if (!d.length) return `<tr><td>${mm} min</td><td><div class="accbar"><i style="width:0"></i><span>not due yet</span></div></td><td class="n">–</td><td class="n">–</td></tr>`;
+    const pm = d.filter((s) => s.m <= tol).length / d.length, ps = d.filter((s) => s.s <= tol).length / d.length, po = d.filter((s) => s.o <= tol).length / d.length;
+    const tip = `${Math.round(pm * 100)}% of ${d.length} forecasts within ${tolNm} nm; median error ${median(d.map((s) => s.m)).toFixed(1)} km (step 2,000 ${median(d.map((s) => s.o)).toFixed(1)} km, straight line ${median(d.map((s) => s.s)).toFixed(1)} km)`;
+    return `<tr title="${tip}"><td>${mm} min</td><td><div class="accbar"><i style="width:${pm * 100}%"></i><span>${Math.round(pm * 100)}%</span></div></td><td class="n">${Math.round(po * 100)}%</td><td class="n">${Math.round(ps * 100)}%</td></tr>`;
   }).join('');
   $('[data-v=n5]').textContent = n ? `${n.toLocaleString()} forecast points have come due this hour, out of every forecast the model issued.` : 'Each row fills in once its horizon has passed.';
 }
@@ -297,12 +304,13 @@ function card(fc, c) {
   el.hidden = false;
   let h = `<div class="rp-card-h"><b class="mono">${tr.id.toUpperCase()}</b><span>${q ? (q[3] ? 'on the ground' : `${Math.round(q[2] / 100) * 100} ft`) : 'not heard now'}</span></div>`;
   if (f) {
-    h += '<table><tr><th>ahead</th><th>forecast</th><th class="n">straight</th></tr>';
+    h += '<table><tr><th>ahead</th><th>forecast</th><th class="n">step 2,000</th><th class="n">straight</th></tr>';
     MIN.slice(0, hz + 1).forEach((mm, k) => {
       const v = status(f, c, k), e = f.err[k];
       const cell = v === 'pending' ? '<span class="soft">…</span>' : v === 'gone' ? '<span class="soft">not heard</span>'
         : `<span class="st ${v}">${v === 'hit' ? '✓ right' : '✗ off'}</span> ${(e[0] / 1.852).toFixed(1)} nm`;
-      h += `<tr><td>${mm} min</td><td>${cell}</td><td class="n">${v === 'pending' || !e ? '–' : (e[1] / 1.852).toFixed(1) + ' nm'}</td></tr>`;
+      const o = v === 'pending' || !e ? '–' : `${e[2] <= tolKm() ? '✓' : '✗'} ${(e[2] / 1.852).toFixed(1)} nm`;
+      h += `<tr><td>${mm} min</td><td>${cell}</td><td class="n">${o}</td><td class="n">${v === 'pending' || !e ? '–' : (e[1] / 1.852).toFixed(1) + ' nm'}</td></tr>`;
     });
     h += `</table><p>Forecast issued at ${fmtClock(c)}. Right means within ${tolNm} nm of where the aircraft really was.</p>`;
   } else h += '<p>No forecast for this aircraft at the last cutoff: the model forecasts aircraft airborne and heard in the minute before it.</p>';
@@ -370,6 +378,7 @@ root.addEventListener('keydown', (e) => {
   e.preventDefault(); act();
 });
 $('[data-t=actual]').addEventListener('change', (e) => { showActual = e.target.checked; draw(); });
+$('[data-t=old]').addEventListener('change', (e) => { showOld = e.target.checked; $('.rp-legend .old').hidden = !showOld; draw(); });
 $('[data-t=straight]').addEventListener('change', (e) => { showStraight = e.target.checked; draw(); });
 root.querySelectorAll('[data-hz]').forEach((b) => b.addEventListener('click', () => {
   hz = +b.dataset.hz; lastHud = '';

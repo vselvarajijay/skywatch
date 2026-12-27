@@ -31,7 +31,7 @@ jobs:
           cp -r docs/. _site/
           cp -r sim/index.html sim/engine.html sim/city-buildings _site/sim/
           cp sim/src/skywatch-sim.js sim/src/skywatch-sim.css _site/sim/src/
-          cp sim/data/skywatch-forecasts.json _site/sim/data/
+          cp sim/data/skywatch-forecasts*.json _site/sim/data/
           du -sh _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

@@ -166,11 +166,17 @@ actually did:
 
 <p align="center"><img src="docs/assets/forecast_map.png" width="640" alt="Seattle traffic with 15-minute forecasts and actual paths"></p>
 
+The current weights come from the end of training (step 16,000); the first public ones came from step 2,000 and stay
+available as `hub.download_model(revision="step-2000")`. The same minute of Honolulu traffic with each, 10 minutes ahead
+(`scripts/compare_checkpoints.py`):
+
+<p align="center"><img src="docs/assets/checkpoints.png" width="900" alt="The same minute of Honolulu traffic forecast at step 2,000, with 6 of 24 aircraft within 3 nm, and at step 16,000, with 12 of 24"></p>
+
 The [project site](https://vselvarajijay.github.io/skywatch/#replay) replays the two busiest hours of the test
 month at each held-out airport, and at San Francisco (a training region, on test-month days), with a forecast every minute for every airborne aircraft, each marked right or wrong as it
 comes due; `scripts/build_replay.py` runs the model and writes that data.
 [Skywatch Sim](https://vselvarajijay.github.io/skywatch/sim/) follows one flight at a time from above, from the
-cockpit and from behind, with its actual and predicted paths.
+cockpit and from behind, with its actual and predicted paths. Both can draw the step 2,000 forecasts for comparison.
 
 ## Research preview
 
@@ -212,7 +218,7 @@ skywatch/            the package: model, data pipeline, inference API, Hub downl
   configs/           airports (from OurAirports) and the regions the model knows
 examples/            quickstart.py, evaluate.py, forecast_map.py, data_sea.yaml
 scripts/             download_data.py; build_replay.py and build_sim_forecasts.py (data for the site and the sim);
-                     score_turns.py (error on turning and straight flight)
+                     score_turns.py (error on turning and straight flight); compare_checkpoints.py (step 2,000 beside 16,000)
 tests/               unit tests and an end-to-end run on the sample
 hub/                 the Hugging Face model and dataset cards, published by CI on every change
 docs/                the project site (GitHub Pages): the data, the encoder and how it was trained

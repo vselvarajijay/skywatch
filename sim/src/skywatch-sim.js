@@ -27,6 +27,7 @@
   let id = /^[0-9a-f]{6}$/.test(query.get('flight') || '') ? query.get('flight') : wanted.id;
   let time = clamp(number('t', wanted.at), 0, DURATION);
   let ahead = number('ahead', 5, AHEAD), rate = number('speed', 5, RATES);
+  let compare = false;
   let mapView = {radiusNm: null, lat: null, lon: null}, radius = 20, scenery = -1, lostFor = 0, listed = '';
   const look = {cockpit: {yaw: 0, pitch: 0, zoom: 1}, chase: {yaw: 0, pitch: 0, zoom: 1}};
 
@@ -46,6 +47,19 @@
   }
   segment($('ahead'), AHEAD, v => `${v} min`, () => ahead, v => { ahead = v; mapView.radiusNm = null; });
   segment($('rate'), RATES, v => `${v}×`, () => rate, v => { rate = v; });
+
+  // The same moment forecast by the first public weights, drawn beside the current ones.
+  async function setCompare(on) {
+    const b = $('compare');
+    if (on) {
+      b.disabled = true;
+      try { await sim.loadOlder(); } catch { on = false; } finally { b.disabled = false; }
+    }
+    compare = on; dirty = true;
+    b.setAttribute('aria-pressed', String(on)); $('key-older').hidden = !on;
+    document.body.classList.toggle('comparing', on);
+  }
+  $('compare').onclick = () => setCompare(!compare);
 
   // ---- flights ----
   function listFlights() {
@@ -156,7 +170,7 @@
   const text = (el, value) => { if (el.textContent !== value) el.textContent = value; };
   const scores = AHEAD.map(m => {
     const li = document.createElement('li');
-    li.append(`${m} min ago`, document.createElement('b'));
+    li.append(`${m} min ago`, document.createElement('b'), document.createElement('small'));
     $('scores').append(li);
     return li;
   });
@@ -171,7 +185,9 @@
     AHEAD.forEach((m, i) => {
       const o = s.outcomes.find(q => q.minutes === m), li = scores[i], known = o && o.nm !== null, right = known && o.nm <= RIGHT_NM;
       li.className = known ? (right ? 'hit' : 'miss') : '';
-      text(li.lastChild, known ? `${right ? '✓' : '✕'} ${o.nm.toFixed(1)} nm` : '–');
+      text(li.children[0], known ? `${right ? '✓' : '✕'} ${o.nm.toFixed(1)} nm` : '–');
+      const before = s.older?.find(q => q.minutes === m), checked = before && before.nm !== null;
+      text(li.children[1], checked ? `${before.nm <= RIGHT_NM ? '✓' : '✕'} ${before.nm.toFixed(1)} nm` : '–');
       li.title = known ? `The forecast made ${m} min earlier was ${o.nm.toFixed(1)} nm from the actual position: ${right ? 'right' : 'wrong'}` : 'No forecast for this flight was old enough to check';
     });
   }
@@ -200,7 +216,7 @@
   function paint() {
     const small = ['map', 'cockpit', 'chase'].filter(v => v !== stage.dataset.main), skip = playing ? small[turn++ % 2] : '';
     const canvas = name => name === skip ? null : $(name);
-    const s = sim.render({time, id, minutes: ahead, within: RIGHT_NM, playing, map: canvas('map'), cockpit: canvas('cockpit'), chase: canvas('chase'), mapView, look});
+    const s = sim.render({time, id, minutes: ahead, within: RIGHT_NM, playing, compare, map: canvas('map'), cockpit: canvas('cockpit'), chase: canvas('chase'), mapView, look});
     if (!s) { choose(SCENES[0].id, SCENES[0].at); return; }
     radius = s.radiusNm;
     readout(s);
@@ -240,7 +256,8 @@
     if (sim) return;
     clearTimeout(slow);
     sim = engine.contentWindow.skywatchSim;
-    for (const c of [flight, seek, play, $('back'), $('forward')]) c.disabled = false;
+    for (const c of [flight, seek, play, $('back'), $('forward'), $('compare')]) c.disabled = false;
+    if (query.get('compare') === '1') setCompare(true);
     paint();
     $('loading').hidden = true;
     stage.setAttribute('aria-busy', 'false');

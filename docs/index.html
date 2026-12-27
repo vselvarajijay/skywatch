@@ -15,12 +15,12 @@
 <style>
 :root{
   --bg:#11131c;--panel:#171a25;--panel2:#1d2130;--line:#2a2f40;--ink:#f3f4f9;--soft:#a2a8bc;
-  --hot:#ff8acb;--hotink:#ff8acb;--track:rgba(243,244,249,.16);--good:#2bb0c0;--miss:#e38c16;
+  --hot:#ff8acb;--hotink:#ff8acb;--track:rgba(243,244,249,.16);--good:#2bb0c0;--miss:#e38c16;--old:#a48cff;
   color-scheme:dark;
 }
 @media (prefers-color-scheme:light){:root{
   --bg:#ffffff;--panel:#f6f7fb;--panel2:#eef0f7;--line:#e1e4ee;--ink:#11131c;--soft:#596077;
-  --hot:#ff8acb;--hotink:#c42a7e;--track:rgba(17,19,28,.14);--good:#0b8fa3;--miss:#c77700;color-scheme:light;
+  --hot:#ff8acb;--hotink:#c42a7e;--track:rgba(17,19,28,.14);--good:#0b8fa3;--miss:#c77700;--old:#5f4bd1;color-scheme:light;
 }}
 *{box-sizing:border-box;min-width:0}
 html{scroll-padding-top:70px;scroll-behavior:smooth}
@@ -168,9 +168,9 @@ select:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
 .rp-zoom{position:absolute;right:12px;top:12px;display:grid;gap:6px}
 .rp-zoom button{width:38px;min-height:38px;padding:0;border-radius:10px;background:var(--panel);font-size:18px;line-height:1}
 .rp-legend{position:absolute;left:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--soft);pointer-events:none;background:color-mix(in srgb,var(--bg) 78%,transparent);padding:6px 10px;border-radius:8px}
-.rp-legend span{display:inline-flex;align-items:center;gap:7px}
+.rp-legend span[hidden]{display:none!important}.rp-legend span{display:inline-flex;align-items:center;gap:7px}
 .rp-legend i{display:inline-block;width:22px;height:0;border-top:2px solid var(--hotink)}
-.rp-legend i.act{border-top:1.5px dotted var(--ink)}.rp-legend i.trl{border-top:1.5px solid var(--soft)}
+.rp-legend i.old{border-top:2px dashed var(--old)}.rp-legend i.act{border-top:1.5px dotted var(--ink)}.rp-legend i.trl{border-top:1.5px solid var(--soft)}
 .rp-legend i.gh{width:10px;height:10px;border:1.6px solid var(--hotink);border-radius:50%}
 @media(max-width:600px){.rp-clock{font-size:21px}.rp-date{display:none}.rp-legend{font-size:11.5px;gap:4px 12px;right:12px}.rp-over{padding:6px 10px}}
 .rp-tip{position:absolute;pointer-events:none;background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:3px 8px;font:12px "JetBrains Mono",monospace;white-space:nowrap}
@@ -263,7 +263,7 @@ footer h3{font-size:15px;color:var(--ink)}
   <div class="sec-head">
     <span class="kicker">Replay · held-out airports</span>
     <h2>Watch it forecast a busy hour</h2>
-    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>, and the pink ring is where the model expects the aircraft to be now. As each minute mark comes due it turns <b class="g">teal if the aircraft is within tolerance</b> or <b class="m">amber if it is not</b>, with a line to where it really was. Near minutes are mostly right; the error grows the further ahead it looks.</p>
+    <p class="lede">Real traffic from the test month: three airports the model never trained on, and San Francisco, where it trained on other days. Skywatch-1 forecasts each airborne aircraft 1 to 15 minutes ahead. <b>Pink is the forecast</b>, and the pink ring is where the model expects the aircraft to be now. As each minute mark comes due it turns <b class="g">teal if the aircraft is within tolerance</b> or <b class="m">amber if it is not</b>, with a line to where it really was. Near minutes are mostly right; the error grows the further ahead it looks. These are the current weights, from training step 16,000. Tick <b>Compare with step 2,000</b> to draw what the first public weights said at the same moment.</p>
     <p><a href="sim/">Open Skywatch Sim</a> to follow one flight from above, from the cockpit and from behind.</p>
   </div>
   <div id="replay-app">
@@ -281,7 +281,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <canvas tabindex="0" aria-label="Top-down map of the airspace around the airport, with each aircraft, its recent trail, the model's forecast and its actual path" role="img"></canvas>
           <div class="rp-over"><div class="rp-name"></div><div class="rp-clock">–</div><div class="rp-date"></div></div>
           <div class="rp-zoom"><button data-z="in" aria-label="Zoom in" title="Zoom in (+)">+</button><button data-z="out" aria-label="Zoom out" title="Zoom out (−)">−</button><button data-z="home" aria-label="Reset the view" title="Reset the view (0)"><svg viewBox="0 0 16 16" width="15" height="15"><circle cx="8" cy="8" r="5.2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg></button></div>
-          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><b class="lg g">●</b>right</span><span><b class="lg m">✕</b>wrong</span><span><i class="act"></i>actual path</span></div>
+          <div class="rp-legend"><span><i></i>forecast</span><span><i class="gh"></i>expected now</span><span><b class="lg g">●</b>right</span><span><b class="lg m">✕</b>wrong</span><span><i class="act"></i>actual path</span><span class="old" hidden><i class="old"></i>step 2,000</span></div>
           <div class="rp-tip" hidden></div>
         </div>
         <div class="rp-bar">
@@ -300,7 +300,7 @@ footer h3{font-size:15px;color:var(--ink)}
           <div class="rp-acc-h"><span class="tag">Right within</span>
             <div class="seg seg-sm" role="group" aria-label="Counts as right within"><button data-tol="1" aria-pressed="false">1 nm</button><button data-tol="3" aria-pressed="true">3 nm</button><button data-tol="5" aria-pressed="false">5 nm</button></div>
           </div>
-          <table class="rp-acc"><thead><tr><th>ahead</th><th>Skywatch-1</th><th class="n">straight line</th></tr></thead><tbody data-v="acc"></tbody></table>
+          <table class="rp-acc"><thead><tr><th>ahead</th><th>current</th><th class="n">2,000</th><th class="n">straight</th></tr></thead><tbody data-v="acc"></tbody></table>
           <p class="rp-small" data-v="n5"></p>
         </div>
         <div class="card">
@@ -313,10 +313,11 @@ footer h3{font-size:15px;color:var(--ink)}
         </div>
         <div class="card rp-toggles">
           <label><input type="checkbox" data-t="actual" checked> Actual path</label>
+          <label><input type="checkbox" data-t="old"> Compare with step 2,000</label>
           <label><input type="checkbox" data-t="straight"> Straight-line guess</label>
         </div>
         <div class="card rp-card" hidden></div>
-        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every minute; the map shows one forecast every 1, 5, 10 or 15 minutes, as far ahead as it draws, so that each one plays out in full. The table counts every forecast the model issued this hour. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
+        <p class="rp-small">Select an aircraft to follow its forecast. The model forecasts every minute; the map shows one forecast every 1, 5, 10 or 15 minutes, as far ahead as it draws, so that each one plays out in full. The table counts every forecast the model issued this hour: the current weights, the first ones (step 2,000) and a straight line. The straight line continues the last report's speed, track and climb; 3 nm is the usual minimum radar separation near an airport.</p>
       </div>
     </div>
   </div>
@@ -617,15 +618,33 @@ footer h3{font-size:15px;color:var(--ink)}
       <tbody id="restab"></tbody>
     </table>
   </div>
+  <h3 id="checkpoints" style="margin-top:34px">What the longer training bought</h3>
+  <p class="soft" style="max-width:76ch">The first public weights came from training step 2,000. The current ones come from the end of the same run, step 16,000. The data, size and design are the same, so the difference is training time alone.</p>
+  <figure class="fig" style="margin:0 0 16px;padding:0;overflow:hidden">
+    <img src="assets/checkpoints.png" width="1960" height="1106" loading="lazy" style="display:block;width:100%;height:auto" alt="Two maps of the same minute of Honolulu traffic with 10-minute forecasts for 24 aircraft: 6 are within 3 nautical miles at step 2,000 and 12 at step 16,000">
+    <figcaption style="padding:0 18px 14px">The same minute at Honolulu, 10 minutes ahead: 6 of 24 aircraft are within 3 nm at step 2,000 and 12 at step 16,000. It is the minute with the most aircraft to check, not one picked for its result. The same choice gives 19 and 27 of 77 at Seattle, and 20 and 30 of 75 at Boston; Honolulu is drawn because it is the easiest to read. To redraw it, run <code>scripts/compare_checkpoints.py</code>.</figcaption>
+  </figure>
+  <div class="card scroll" style="padding:6px 8px">
+    <table>
+      <thead><tr><th>Ahead</th><th class="n">Seattle, step 2,000</th><th class="n">16,000</th><th class="n">Boston, step 2,000</th><th class="n">16,000</th><th class="n">Honolulu, step 2,000</th><th class="n">16,000</th></tr></thead>
+      <tbody>
+        <tr><td>1 min</td><td class="n soft">0.32 km</td><td class="n good">0.24 km</td><td class="n soft">0.47 km</td><td class="n good">0.39 km</td><td class="n soft">0.46 km</td><td class="n good">0.39 km</td></tr>
+        <tr><td>2 min</td><td class="n soft">0.90 km</td><td class="n good">0.68 km</td><td class="n soft">1.14 km</td><td class="n good">0.93 km</td><td class="n soft">1.26 km</td><td class="n good">1.10 km</td></tr>
+        <tr><td>5 min</td><td class="n soft">3.46 km</td><td class="n good">2.40 km</td><td class="n soft">4.13 km</td><td class="n good">3.08 km</td><td class="n soft">4.46 km</td><td class="n good">3.66 km</td></tr>
+        <tr><td>10 min</td><td class="n soft">8.70 km</td><td class="n good">5.15 km</td><td class="n soft">9.27 km</td><td class="n good">6.87 km</td><td class="n soft">10.74 km</td><td class="n good">8.35 km</td></tr>
+        <tr><td>15 min</td><td class="n soft">12.99 km</td><td class="n good">7.32 km</td><td class="n soft">13.23 km</td><td class="n good">9.94 km</td><td class="n soft">16.68 km</td><td class="n good">11.38 km</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="soft" style="max-width:86ch;margin-top:14px;font-size:15px">Median position error over the whole test month. The stricter motion score, against a learned readout of the aircraft&rsquo;s own track, went from 0.834 to 0.733 (lower is better). Traffic-count skill went from 0.230 to 0.282 (higher is better), though Honolulu slipped from 0.249 to 0.224. Compare the two yourself in <a href="#replay">the replay</a> or <a href="sim/?compare=1">Skywatch Sim</a>.</p>
   <div class="grid2" style="margin-top:16px">
     <div class="card"><span class="tag">Still in progress</span><h3>What is not final</h3><ul class="tight soft">
-      <li>The official motion score for this checkpoint is still running; the stricter numbers above are from the in-training check and the earlier model.</li>
       <li>The final score on the 61 reserved days has not been run.</li>
       <li>Anomaly detection is a natural next use, but it has not been evaluated on this checkpoint.</li></ul></div>
     <div class="card"><span class="tag">Limitations</span><h3>Where it falls short</h3><ul class="tight soft">
       <li>Turns, above all ones that have not started yet: see <a href="#issues">known issues</a>.</li>
       <li>Traffic counts transfer less well than motion: gradient boosting on raw counts still beats the count probe at two of the three held-out airports.</li>
-      <li>One minute ahead, it barely beats a straight line at Seattle.</li>
+      <li>One minute ahead, the gain over a straight line is small: about 0.1 km.</li>
       <li>Data comes from volunteer receivers, so coverage is thinner at low altitude, on the ground and at small fields. It sees no flight plans, clearances or radio.</li></ul></div>
   </div>
 </div></section>
@@ -635,21 +654,21 @@ footer h3{font-size:15px;color:var(--ink)}
   <div class="sec-head">
     <span class="kicker">05 · Known issues</span>
     <h2>It struggles with turns</h2>
-    <p class="lede">Skywatch-1 does best with aircraft that keep going the way they are going. When one turns in the next few minutes, the forecast is often well off. <b>Five minutes ahead, the typical miss is 1.2 nm for an aircraft that stays straight and 3.6 nm for one that is about to turn.</b></p>
+    <p class="lede">Skywatch-1 does best with aircraft that keep going the way they are going. When one turns in the next few minutes, the forecast is often well off. <b>Five minutes ahead, the typical miss is 1.0 nm for an aircraft that stays straight and 3.0 nm for one that is about to turn.</b> That is better than the first weights (1.2 and 3.6 nm), but turns are still the weakest spot.</p>
   </div>
   <div class="card scroll" style="padding:6px 8px">
     <table class="turns">
       <thead><tr><th>Ahead</th><th class="n">Stays straight</th><th class="n line">straight line</th><th class="n">Turns later</th><th class="n line">straight line</th><th class="n">Already turning</th><th class="n line">straight line</th></tr></thead>
       <tbody>
-        <tr><td>1 min</td><td class="n">0.1 nm</td><td class="n soft line">0.1 nm</td><td class="n good">0.8 nm</td><td class="n soft line">1.2 nm</td><td class="n">0.4 nm</td><td class="n soft line">0.5 nm</td></tr>
-        <tr><td>2 min</td><td class="n">0.3 nm</td><td class="n soft line">0.2 nm</td><td class="n good">1.6 nm</td><td class="n soft line">2.7 nm</td><td class="n">1.1 nm</td><td class="n soft line">1.7 nm</td></tr>
-        <tr><td>5 min</td><td class="n">1.2 nm</td><td class="n soft line">0.6 nm</td><td class="n good">3.6 nm</td><td class="n soft line">6.8 nm</td><td class="n">3.0 nm</td><td class="n soft line">6.6 nm</td></tr>
-        <tr><td>10 min</td><td class="n">3.5 nm</td><td class="n soft line">1.0 nm</td><td class="n good">6.5 nm</td><td class="n soft line">13.7 nm</td><td class="n">5.7 nm</td><td class="n soft line">13.7 nm</td></tr>
+        <tr><td>1 min</td><td class="n">0.1 nm</td><td class="n soft line">0.1 nm</td><td class="n good">0.6 nm</td><td class="n soft line">1.2 nm</td><td class="n">0.3 nm</td><td class="n soft line">0.5 nm</td></tr>
+        <tr><td>2 min</td><td class="n">0.2 nm</td><td class="n soft line">0.2 nm</td><td class="n good">1.3 nm</td><td class="n soft line">2.7 nm</td><td class="n">0.8 nm</td><td class="n soft line">1.7 nm</td></tr>
+        <tr><td>5 min</td><td class="n">1.0 nm</td><td class="n soft line">0.6 nm</td><td class="n good">3.0 nm</td><td class="n soft line">6.8 nm</td><td class="n">2.5 nm</td><td class="n soft line">6.6 nm</td></tr>
+        <tr><td>10 min</td><td class="n">2.6 nm</td><td class="n soft line">1.0 nm</td><td class="n good">5.5 nm</td><td class="n soft line">13.7 nm</td><td class="n">4.8 nm</td><td class="n soft line">13.7 nm</td></tr>
       </tbody>
     </table>
   </div>
   <p class="soft" style="max-width:86ch;margin-top:14px;font-size:15px">Median error over six busy test-month hours at Seattle, Boston and Honolulu, for aircraft tracked in the air up to each horizon. &ldquo;Turns later&rdquo; means the heading had not started to swing but then changed by 30° or more. Turns are most of the job here: 65% of the 5-minute forecasts involve one. The model still beats a straight line on them by a wide margin, and gives some accuracy away on aircraft that never turn. To reproduce, run <code>scripts/score_turns.py</code>.</p>
-  <p><a href="sim/?flight=acfc6b&amp;t=7690&amp;view=map">See a missed turn in Skywatch Sim</a>: a departure from San Francisco, bound for Monterey.</p>
+  <p><a href="sim/?flight=acfc6b&amp;t=7690&amp;view=map&amp;compare=1">See a turn in Skywatch Sim</a>: a departure from San Francisco, bound for Monterey. Five minutes ahead, step 2,000 missed by 11.4 nm; the current weights miss by 3.6 nm, still outside the 3 nm line.</p>
 
   <h3 style="margin-top:34px">Why we think it happens</h3>
   <div class="grid2">
@@ -658,7 +677,7 @@ footer h3{font-size:15px;color:var(--ink)}
   </div>
 
   <h3 style="margin-top:34px">Ideas for fixing it</h3>
-  <p class="soft" style="max-width:76ch">None of these is in the released model, and none has been tested yet.</p>
+  <p class="soft" style="max-width:76ch">None of these is in the released model.</p>
   <div class="grid3">
     <div class="card"><span class="tag">Measure</span><h3>Score turns on their own</h3><p class="soft">Report &ldquo;about to turn&rdquo; and &ldquo;already turning&rdquo; separately in every evaluation. Add heading error, distance from the path flown, and how close the best of the five alternatives came.</p></div>
     <div class="card"><span class="tag">Output</span><h3>Predict paths, not just points</h3><p class="soft">Forecast turn rate and acceleration minute by minute and add them up into a path, so a turn comes out as an arc. Offer alternative paths at 1 and 2 minutes too.</p></div>

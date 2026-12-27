@@ -32,9 +32,11 @@
   <div class="field" role="group" aria-labelledby="ahead-label"><span id="ahead-label">Predict ahead</span>
     <div class="seg" id="ahead"></div>
   </div>
+  <button class="toggle" id="compare" type="button" aria-pressed="false" disabled>Compare step 2,000</button>
   <ul class="key" aria-label="Key">
-    <li><i class="actual"></i>Actual path</li>
-    <li><i class="predicted"></i>Predicted path</li>
+    <li><i class="actual"></i>Actual</li>
+    <li><i class="predicted"></i>Predicted</li>
+    <li id="key-older" hidden><i class="older"></i>Step 2,000</li>
   </ul>
 </section>
 
@@ -80,7 +82,7 @@
 </section>
 
 <footer>
-  <p>Recorded traffic, San Francisco Bay, 13 December 2026, noon to 3 pm Pacific. Skywatch-1 makes a new forecast for every aircraft each minute, from the reports it had by then. This day was kept out of training, but the Bay Area itself was a training region; <a href="../#replay">the airspace replay</a> shows airports the model never saw. Not for navigation.</p>
+  <p>Recorded traffic, San Francisco Bay, 13 December 2026, noon to 3 pm Pacific. Skywatch-1 makes a new forecast for every aircraft each minute, from the reports it had by then. It uses the current weights, from training step 16,000; “Compare step 2,000” adds what the first public weights predicted for the same moment. This day was kept out of training, but the Bay Area itself was a training region; <a href="../#replay">the airspace replay</a> shows airports the model never saw. Not for navigation.</p>
   <p>Traffic from <a href="https://www.adsb.lol/">adsb.lol</a> (ODbL). Map data © OpenStreetMap contributors. <a href="https://github.com/vselvarajijay/skywatch/blob/main/sim/data/README.md">All sources</a>. Built on OpenFlightPath.</p>
 </footer>
 <iframe id="engine" title="Replay engine" hidden></iframe>

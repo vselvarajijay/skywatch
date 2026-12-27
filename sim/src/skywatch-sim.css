@@ -1,7 +1,7 @@
 /* Skywatch Sim, in the project site's colours and type (docs/index.html). Dark only, like the scenery. */
 :root{
   --bg:#11131c;--panel:#171a25;--panel2:#1d2130;--line:#2a2f40;--ink:#f3f4f9;--soft:#a2a8bc;
-  --hot:#ff8acb;--good:#2bb0c0;--miss:#e38c16;--gap:12px;color-scheme:dark;
+  --hot:#ff8acb;--old:#a48cff;--good:#2bb0c0;--miss:#e38c16;--gap:12px;color-scheme:dark;
 }
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
@@ -25,8 +25,12 @@ select{height:38px;max-width:340px;border:1px solid var(--line);border-radius:10
 .seg button[aria-pressed=true]{background:var(--hot);color:var(--bg);font-weight:600}
 .key{display:flex;gap:18px;list-style:none;margin:0 0 0 auto;padding:0;font-size:14px;white-space:nowrap}
 .key li{display:flex;align-items:center;gap:8px}
-.key i{width:24px;height:4px;border-radius:2px;background:var(--ink)}
+.key i{flex:none;width:24px;height:4px;border-radius:2px;background:var(--ink)}
 .key .predicted{background:var(--hot)}
+.key .older{height:0;border-radius:0;background:none;border-top:3px dashed var(--old)}
+.toggle{border:1px solid var(--line);border-radius:10px;background:var(--panel);height:38px;padding:0 13px;font-size:14px;color:var(--soft);cursor:pointer;white-space:nowrap}
+.toggle:hover{color:var(--ink)}
+.toggle[aria-pressed=true]{border-color:var(--old);color:var(--ink);background:color-mix(in srgb,var(--old) 22%,var(--panel))}
 
 /* one large view and two small ones; the name of a small view makes it the large one */
 .stage{position:relative;display:grid;gap:var(--gap);grid-template:minmax(0,1fr) minmax(0,1fr)/minmax(0,2.2fr) minmax(0,1fr);height:clamp(380px,calc(100vh - 352px),820px)}
@@ -58,6 +62,8 @@ select{height:38px;max-width:340px;border:1px solid var(--line);border-radius:10
 .scores ol{display:flex;gap:8px;list-style:none;margin:0;padding:0}
 .scores li{width:98px;border:1px solid var(--line);border-top:3px solid var(--line);border-radius:8px;padding:5px 9px;background:var(--panel);font-size:12.5px;line-height:1.4;color:var(--soft)}
 .scores b{display:block;color:var(--ink);font:500 13.5px/1.4 "JetBrains Mono",monospace;white-space:nowrap}
+.scores li small{display:none;font:500 12.5px/1.5 "JetBrains Mono",monospace;color:var(--old);white-space:nowrap}
+.comparing .scores li small{display:block}
 .scores .hit{border-top-color:var(--good)}
 .scores .miss{border-top-color:var(--miss)}
 
@@ -78,7 +84,7 @@ footer p{margin:0 0 6px}
 @media(max-width:760px){
   .pill{display:none}
   body{padding-left:14px;padding-right:14px}
-  .key{margin-left:0}
+  .key{margin-left:0;flex-wrap:wrap;gap:4px 18px}
   .field:first-child{width:100%}
   select{flex:1;max-width:none}
   .stage{height:auto;grid-template:min(62vh,440px) 150px/1fr 1fr}

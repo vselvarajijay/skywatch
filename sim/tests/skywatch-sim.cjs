@@ -46,6 +46,20 @@ const {chromium}=require('playwright-core');
     assert.equal(await page.evaluate(()=>skywatch.flight),other);
     for(const n of [1,2,3,4]){await page.click(`#ahead button:nth-child(${n})`);await settle();}
 
+    // Comparing adds the older weights' path to all three views and their results to the strip.
+    await page.selectOption('#flight','scene3');await settle();
+    const violet=id=>page.evaluate(id=>{
+      const c=document.getElementById(id),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;
+      for(let i=0;i<d.length;i+=4)if(Math.abs(d[i]-164)<12 && Math.abs(d[i+1]-140)<12 && Math.abs(d[i+2]-255)<12)n++;
+      return n;
+    },id);
+    assert.equal(await violet('map'),0);
+    await page.click('#compare');await page.waitForSelector('#compare[aria-pressed=true]');await settle();
+    for(const id of ['map','cockpit','chase'])assert(await violet(id)>10,id+' shows no step 2,000 path');
+    assert.match(await page.textContent('#scores li:first-child small'),/nm/);
+    await page.click('#compare');await settle();
+    assert.equal(await violet('map'),0);
+
     // Every starting point has a forecast, and the ends of the recording paint.
     for(let i=0;i<6;i++){
       await page.selectOption('#flight','scene'+i);await settle();

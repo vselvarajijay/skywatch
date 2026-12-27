@@ -2,18 +2,27 @@
 // hidden frame and asks it to paint three canvases (top down, cockpit, chase) for one flight at one time, each
 // with the recorded path and the path Skywatch-1 predicted.
 if(simMode){
-  const INK='#f3f4f9',SOFT='#a2a8bc',NIGHT='#11131c',PINK='#ff8acb',GOOD='#2bb0c0',MISS='#e38c16';
+  const INK='#f3f4f9',SOFT='#a2a8bc',NIGHT='#11131c',PINK='#ff8acb',OLD='#a48cff',GOOD='#2bb0c0',MISS='#e38c16';
   const MONO='"JetBrains Mono",ui-monospace,monospace';
-  const forecasts=await (await fetch('data/skywatch-forecasts.json')).json();
+  const read=async name=>(await fetch('data/'+name)).json();
+  const forecasts=await read('skywatch-forecasts.json');
   const leads=forecasts.lead_s,horizons=leads.slice(1).map(lead=>(lead+10)/60);
   const NM=1852;
-  const byAircraft=new Map();
-  forecasts.minutes.forEach((rows,minute)=>{
-    for(const [id,...values] of rows){
-      if(!byAircraft.has(id))byAircraft.set(id,new Map());
-      byAircraft.get(id).set(minute,{minute,at:minute*60,values});
-    }
-  });
+  function index(doc){
+    const byAircraft=new Map();
+    doc.minutes.forEach((rows,minute)=>{
+      for(const [id,...values] of rows){
+        if(!byAircraft.has(id))byAircraft.set(id,new Map());
+        byAircraft.get(id).set(minute,{minute,at:minute*60,values});
+      }
+    });
+    return byAircraft;
+  }
+  const latest=index(forecasts);
+  // The first public weights (step 2,000) on the same minutes, fetched the first time the page compares.
+  let older=null,olderAsked=null;
+  const loadOlder=()=>olderAsked??=read('skywatch-forecasts-step-2000.json').then(doc=>{older=index(doc);})
+    .catch(error=>{olderAsked=null;throw error;});
   const metresApart=(a,b)=>flightViewMetresPerDegree*Math.hypot(a.lat-b.lat,(a.lon-b.lon)*Math.cos(a.lat*radians));
 
   // The recorded position of an aircraft, or null where the recording has no reports to interpolate.
@@ -25,8 +34,8 @@ if(simMode){
     return {point:p,lat:smooth?.lat??p.lat,lon:smooth?.lon??p.lon,alt:flightSceneAltitude(smooth?{...p,alt:smooth.alt??p.alt}:p,at)};
   }
   // The newest forecast no more than two minutes old.
-  function forecastAt(id,at){
-    const rows=byAircraft.get(id),minute=Math.floor(at/60);
+  function forecastAt(id,at,from=latest){
+    const rows=from.get(id),minute=Math.floor(at/60);
     if(!rows)return null;
     for(let m=minute;m>minute-2;m--)if(rows.has(m))return prepared(id,rows.get(m));
     return null;
@@ -62,8 +71,8 @@ if(simMode){
     times.push(to);
     return times;
   }
-  function paths(id,at,minutes){
-    const forecast=forecastAt(id,at),until=at+minutes*60;
+  function paths(id,at,minutes,from=latest){
+    const forecast=forecastAt(id,at,from),until=at+minutes*60;
     const actual=[];
     for(const t of sampleTimes(at,Math.min(until,recordingSeconds))){
       const p=recorded(id,t);
@@ -77,9 +86,9 @@ if(simMode){
     return {forecast,actual,ahead,marks};
   }
   // For each horizon, the newest forecast already due: how far it was from where the aircraft turned out to be.
-  function outcomes(id,at){
+  function outcomes(id,at,from=latest){
     return horizons.map((minutes,i)=>{
-      const rows=byAircraft.get(id);
+      const rows=from.get(id);
       for(let m=Math.floor((at-leads[i+1])/60);rows && m>=0 && at-(m*60+leads[i+1])<120;m--){
         const row=rows.get(m);
         if(!row)continue;
@@ -136,9 +145,35 @@ if(simMode){
     }
     c.restore();
   }
+  // The older weights' path, for comparison: a dashed line, broken where the ground hides it.
+  function paintDashes(c,camera,samples){
+    c.save();c.lineJoin='round';
+    for(const [color,width] of [[NIGHT,4.4],[OLD,2.6]]){
+      c.beginPath();let pen=false;
+      for(const p of samples){
+        const q=camera.project(p.lon,p.lat,p.alt),scene=q && (camera.scenePoint?.(q.x,q.y)??q);
+        if(!q || flightViewTerrainOccluded(scene.x,scene.y,q.z)){pen=false;continue;}
+        if(pen)c.lineTo(q.x,q.y);else c.moveTo(q.x,q.y);
+        pen=true;
+      }
+      c.setLineDash([9,7]);c.globalAlpha=color===NIGHT?.4:1;c.strokeStyle=color;c.lineWidth=width;c.stroke();
+    }
+    c.restore();
+  }
   // The end of each path: where the aircraft was at the chosen horizon, and where the model put it.
-  function paintEnds(c,camera,mark,compact){
+  function paintEnds(c,camera,mark,old,compact){
     if(!mark)return;
+    if(old){                                            // comparing: name the weights, and keep the labels apart
+      const ends=[[mark.actual,INK,'actual'],[mark,PINK,'step 16,000'],[old,OLD,'step 2,000']]
+        .map(([p,color,name])=>({p:p && camera.project(p.lon,p.lat,p.alt),color,name})).filter(e=>e.p).sort((a,b)=>a.p.y-b.p.y);
+      let y=-Infinity;
+      for(const {p,color,name} of ends){
+        c.beginPath();c.arc(p.x,p.y,compact?3.5:5,0,7);c.fillStyle=color;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();
+        y=Math.max(p.y,y+15);
+        if(!compact)label(c,name,p.x+11,y,color);
+      }
+      return;
+    }
     const said=camera.project(mark.lon,mark.lat,mark.alt),was=mark.actual && camera.project(mark.actual.lon,mark.actual.lat,mark.actual.alt);
     const right=!was || !said || said.x>=was.x;
     for(const [p,color,name,side] of [[was,INK,'actual',!right],[said,PINK,'predicted',right]]){
@@ -148,7 +183,7 @@ if(simMode){
     }
   }
   const layers={cockpit:{canvas:document.createElement('canvas')},chase:{canvas:document.createElement('canvas')}};
-  function paintFlight(panel,mode,fix,regional,drawn,look,waiting,poseTime){
+  function paintFlight(panel,mode,fix,regional,drawn,compared,look,waiting,poseTime){
     const frame=size(panel);
     if(!frame)return;
     const {pen,width,height,ratio}=frame;
@@ -165,7 +200,8 @@ if(simMode){
     const half=mode==='chase'?Math.min(16,camera.frame.span*.3):12,drop=mode==='chase'?2:9;
     paintRoad(pen,display,drawn.actual.filter(p=>!p.point.segment.kind),time,INK,half,drop);
     paintRoad(pen,display,drawn.ahead,time,PINK,half,drop);
-    paintEnds(pen,display,drawn.marks.at(-1),width<520);
+    if(compared)paintDashes(pen,display,compared.ahead);
+    paintEnds(pen,display,drawn.marks.at(-1),compared?.marks.at(-1),width<520);
     const names=showLabels;showLabels=false;           // other callsigns would cover the paths
     pen.save();paintFlightViewTraffic(pen,display,width,height,fix,regional,mode,[],null);pen.restore();
     showLabels=names;
@@ -187,7 +223,7 @@ if(simMode){
   const labelled=['SFO','OAK','SJC','NUQ','PAO','SQL','HWD','LVK','CCR','STS','APC','HAF','RHV','DVO','SUU'];
   const spine=points=>{const path=new Path2D();points.forEach((p,i)=>i?path.lineTo(p.x,p.y):path.moveTo(p.x,p.y));return path;};
   let mapHits=[],mapFrame=null;
-  function paintMap(panel,fix,regional,drawn,view,minutes,due){
+  function paintMap(panel,fix,regional,drawn,compared,view,minutes,due){
     const frame=size(panel);
     if(!frame)return;
     const {pen:c,width,height}=frame;
@@ -251,7 +287,10 @@ if(simMode){
       c.strokeStyle=NIGHT;c.lineWidth=w+3;c.stroke(path);c.strokeStyle=color;c.lineWidth=w;c.stroke(path);
     };
     line(drawn.actual,INK,2.4);line(drawn.ahead,PINK,2.4);
-    const last=drawn.marks.at(-1);
+    const last=drawn.marks.at(-1),old=compared?.marks.at(-1);
+    if(compared && compared.ahead.length>1){
+      c.setLineDash([7,5]);c.strokeStyle=OLD;c.lineWidth=2.2;c.stroke(spine(compared.ahead.map(p=>xy(p.lon,p.lat))));c.setLineDash([]);
+    }
     for(const mark of drawn.marks){
       const p=xy(mark.lon,mark.lat),q=mark.actual && xy(mark.actual.lon,mark.actual.lat);
       if(q && mark===last){
@@ -262,10 +301,18 @@ if(simMode){
       }
     }
     if(last && width>=300){
-      const p=xy(last.lon,last.lat),q=last.actual && xy(last.actual.lon,last.actual.lat),right=(p.x>=here.x || p.y<55) && p.x<width-150;
-      const apart=q?' · '+(metresApart(last,last.actual)/NM).toFixed(1)+' nm off':'';
-      label(c,last.minutes+' min'+apart,p.x+(right?10:-10),p.y,PINK,right?'left':'right');
+      // In a small view while comparing, the colours name the weights and the labels only give the miss.
+      const small=old && width<520,room=small?80:old?190:150;
+      const tag=(mark,name)=>small?(mark.actual?(metresApart(mark,mark.actual)/NM).toFixed(1)+' nm':'')
+        :name+(mark.actual?' · '+(metresApart(mark,mark.actual)/NM).toFixed(1)+' nm off':'');
+      const p=xy(last.lon,last.lat),side=q=>(q.x>=here.x || q.y<55 || q.x<room) && q.x<width-room;
+      label(c,tag(last,old?'step 16,000':last.minutes+' min'),p.x+(side(p)?10:-10),p.y,PINK,side(p)?'left':'right');
+      if(old){
+        const o=xy(old.lon,old.lat),close=Math.abs(o.y-p.y)<15 && Math.abs(o.x-p.x)<room;
+        label(c,tag(old,'step 2,000'),o.x+(side(o)?10:-10),close?p.y+(o.y<p.y?-15:15):o.y,OLD,side(o)?'left':'right');
+      }
     }
+    if(old){const o=xy(old.lon,old.lat);c.beginPath();c.arc(o.x,o.y,4.5,0,7);c.fillStyle=OLD;c.fill();c.strokeStyle=NIGHT;c.lineWidth=1.5;c.stroke();}
     // The forecast that is due now: where the model said this aircraft would be at this moment.
     if(due){
       const p=xy(due.lon,due.lat),color=due.nm<=due.within?GOOD:MISS;
@@ -299,7 +346,7 @@ if(simMode){
       from:route.from?.code||'',to:route.to?.code||'',altitude:point.segment.kind?null:flightSceneAltitude(point,time),        // above sea level
       speed:point.speed,track:point.bearing};
   }
-  function render({time:at,id,minutes,within,playing:running,map,cockpit,chase,mapView,look}){
+  function render({time:at,id,minutes,within,playing:running,compare,map,cockpit,chase,mapView,look}){
     time=clamp(at,0,recordingSeconds);
     if(id!==focus)select(id);
     const now=currentFix();
@@ -308,28 +355,29 @@ if(simMode){
     const reports=waiting?adjacentFollowReports(focus,time):null;
     const poseTime=waiting?(reports.before||reports.after)?.at??time:time;
     const drawn=waiting||fix.segment.kind?{forecast:null,actual:[],ahead:[],marks:[]}:paths(focus,time,minutes);
-    // Fit both paths, easing between forecasts while playing.
-    const reach=clamp(1.2*Math.max(0,...[...drawn.actual,...drawn.ahead].map(p=>metresApart(fix,p)))/NM,2.5,90);
+    const compared=compare && older && drawn.forecast?paths(focus,time,minutes,older):null;
+    // Fit the paths, easing between forecasts while playing.
+    const reach=clamp(1.2*Math.max(0,...[...drawn.actual,...drawn.ahead,...compared?.ahead??[]].map(p=>metresApart(fix,p)))/NM,2.5,90);
     fitted=running && fitted?fitted+(reach-fitted)*.04:reach;
     const radiusNm=mapView.radiusNm??fitted;
     // The newest forecast made `minutes` ago, read at this very moment. The model's furthest point is 14:50 ahead,
     // so at 15 minutes this is a forecast 14 to 15 minutes old.
     let due=null;
     if(!waiting && !fix.segment.kind){
-      const old=byAircraft.get(focus)?.get(Math.floor(time/60)-Math.min(minutes,14));
+      const old=latest.get(focus)?.get(Math.floor(time/60)-Math.min(minutes,14));
       const said=old && predicted(prepared(focus,old),time),truth=said && recorded(focus,time);
       if(truth)due={...said,nm:metresApart(said,truth)/NM,within};
     }
-    if(map)paintMap(map,fix,regional,drawn,{...mapView,radiusNm},minutes,due);
-    if(cockpit)paintFlight(cockpit,'cockpit',fix,regional,drawn,look.cockpit,waiting,poseTime);
-    if(chase)paintFlight(chase,'chase',fix,regional,drawn,look.chase,waiting,poseTime);
+    if(map)paintMap(map,fix,regional,drawn,compared,{...mapView,radiusNm},minutes,due);
+    if(cockpit)paintFlight(cockpit,'cockpit',fix,regional,drawn,compared,look.cockpit,waiting,poseTime);
+    if(chase)paintFlight(chase,'chase',fix,regional,drawn,compared,look.chase,waiting,poseTime);
     const rate=fix.segment.kind?null:cockpitVerticalSpeed(fix.segment,time);
     return {...describe(fix),verticalRate:rate,waiting,ground:Boolean(fix.segment.kind),radiusNm,
       forecast:drawn.forecast && {made:drawn.forecast.at,ahead:drawn.marks.map(m=>({minutes:m.minutes,nm:m.actual?metresApart(m,m.actual)/NM:null}))},
-      outcomes:outcomes(focus,time),scenery:cityStructures.version,due:due && due.nm};
+      outcomes:outcomes(focus,time),older:compare && older?outcomes(focus,time,older):null,scenery:cityStructures.version,due:due && due.nm};
   }
   window.skywatchSim={
-    render,horizons,duration:recordingSeconds,get scenery(){return cityStructures.version;},
+    render,loadOlder,horizons,duration:recordingSeconds,get scenery(){return cityStructures.version;},
     // Aircraft in the air now that the model has a forecast for, nearest to SFO first.
     flights(at){
       time=clamp(at,0,recordingSeconds);
