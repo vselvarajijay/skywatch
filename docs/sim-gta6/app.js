@@ -7,13 +7,14 @@ import { createFlightScene, sampleTrack, LOOKS } from './scene.js';
 import { atlas, livery, COLUMNS, ROWS } from './liveries.js';
 import { sizeOf, model } from './aircraft.js';
 import { slopes, level, lights } from './runways.js';
+import { sunAt, noon, falls } from './sun.js';
 import { plan, height, state, grounded } from './procedures.js';
 
 const $ = (id) => document.getElementById(id);
 const PLACES = { sea: 'Seattle', bos: 'Boston', hnl: 'Honolulu', bay_area: 'San Francisco' };
 const TRAINED = ['bay_area'];                               // a training region, shown on days kept out of training; the others are held out whole
 const STARS = { sea: ['DAL1045', 3600] };                    // where to begin: a flight past the skyline, seconds into the hour
-const NAMES = { golden: 'Golden hour', dusk: 'Dusk', night: 'Night', day: 'Day' };
+const NAMES = { actual: 'Actual', golden: 'Golden hour', dusk: 'Dusk', night: 'Night', day: 'Day' };
 const MIN = [1, 2, 5, 10, 15], LEAD = MIN.map((m) => m * 60 - 10);     // seconds after the cutoff of each horizon
 const SPEEDS = [1, 4, 15, 30], FT = 0.3048, NM = 1852, VIOLET = [.75, .5, 2.1];
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(screen.width, screen.height) < 700;
@@ -30,7 +31,10 @@ canvas.addEventListener('webglcontextlost', () => { stopped = true; say('The gra
 
 const liveries = atlas(), HOME = .32;                        // the camera starts a little to one side, so that the tail shows
 scene.setLiveries({ canvas: liveries.canvas, columns: COLUMNS, rows: ROWS });
-let D = null, G = null, hour = null, plane = null, T = 0, clock = 0, playing = !still, speed = 4, look = NAMES[query.get('look')] ? query.get('look') : 'golden';
+let D = null, G = null, hour = null, plane = null, T = 0, clock = 0, playing = !still, speed = 4, look = NAMES[query.get('look')] ? query.get('look') : 'actual';
+const FARTHEST = 250000;                       // metres from the aircraft: the whole map, 200 km across, in one view
+let range = 0;
+const zoomed = (z) => clamp(z, .5, FARTHEST / base());
 let yaw = HOME, lift = 0, zoom = 1, camH = null, picked = null, traffic = [], shown = null, compare = query.has('compare'), wide = true, span = 0, stopped = false;
 
 /* ---------- the ground ---------- */
@@ -60,7 +64,7 @@ async function loadGround(region) {
   const runways = [...new Map(info.runways.map(([x0, y0, x1, y1]) => [[Math.round((x0 + x1) / 100), Math.round((y0 + y1) / 100)].join(), [x0, -y0, x1, -y1]])).values()];
   const strips = slopes(runways, (x, z) => sample(mid, x, z), NEWER[region]); level(mid, strips);
   const [e, n, side] = info.near;
-  const g = { mid, far, near: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], photos: [near, midPhoto, farPhoto] };
+  const g = { ref: info.ref, mid, far, near: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], photos: [near, midPhoto, farPhoto] };
   const closeUp = info.close || [], streets = closeUp.map(({ square: [e, n, side] }) => ({ box: [(e - side / 2) * 1000, -(n + side / 2) * 1000, side * 1000], sum: new Float32Array(1024 * 1024) }));
   const raw = new Int16Array(bin), lamps = [], glow = new Float32Array(512 * 512);
   g.buildings = new Float32Array(info.buildings * 8);
@@ -283,7 +287,7 @@ function others() {
   const out = [];
   for (const t of hour.tracks) {
     if (t === plane.t || T < t.begin || T > t.end) continue;
-    const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > 45000) continue;
+    const a = where(t, T); if (Math.hypot(a.x - lastAt.x, a.z - lastAt.z) > clamp(range * 1.5, 45000, 110000)) continue;
     const e = where(t, Math.min(t.end, T + 2)), b = where(t, Math.max(t.begin, T - 2)), v = Math.hypot(e.x - b.x, e.z - b.z) / 4;
     if (v < 25) { if (t.size > .6 && Math.hypot(a.x - lastAt.x, a.z - lastAt.z) < 6000) out.push({ ...a, t, heading: t.parked ?? 0, scale: t.size, ty: t.ty, paint: t.paint, crew: crew(t, a, v > 1) }); continue; }
     t.parked = Math.atan2(e.x - b.x, -(e.z - b.z));
@@ -291,7 +295,7 @@ function others() {
     const c = crew(t, a, true, Math.atan(v * turn / 9.8), 0, 0, turn); out.push({ ...a, t, heading: t.parked, pitch: c.on ? c.nose : Math.atan2(e.y - b.y, v * 4) + c.nose, scale: t.size, ty: t.ty, paint: t.paint, crew: c });
   }
   const far = (o) => Math.hypot(o.x - lastAt.x, o.z - lastAt.z);
-  return out.sort((a, b) => far(a) - far(b)).slice(0, 40);
+  return out.sort((a, b) => far(a) - far(b)).slice(0, range > 20000 ? 90 : 40);
 }
 let lastAt = { x: 0, z: 0 };
 
@@ -366,9 +370,22 @@ function choose(n, p, at) {
   $('flight').value = `${n}:${p.i}`; $('scrub').min = p.from; $('scrub').max = p.end; $('name').textContent = `${p.name}, ${PLACES[D.region]}`;
   light();
 }
-function light() {                                          // the sun stands ahead of the aircraft, a little to one side
-  const a = where(plane.t, plane.from), b = where(plane.t, Math.min(plane.t.end, plane.from + 420)), ahead = Math.atan2(b.x - a.x, -(b.z - a.z));
-  scene.setLook({ ...LOOKS[look], sunAz: ahead + LOOKS[look].sunAz });
+/* The light. "Actual" has the sun where it really was at the recorded minute, and colors to match its height. Golden hour,
+   dusk and day are looks: the sun stands where it was that day at that hour. Night is lit by a moon that is only a look. */
+const SKIES = [[-10, 'night'], [-1, 'dusk'], [.7, 'dusk'], [5, 'golden'], [15, 'day']];       // the sun's height in degrees, and the colors then
+function sky(el) {
+  let i = 1; while (i < SKIES.length - 1 && el > SKIES[i][0]) i++;
+  const [a, from] = SKIES[i - 1], [b, to] = SKIES[i], f = clamp((el - a) / (b - a), 0, 1), A = { ground: 1, ...LOOKS[from] }, B = { ground: 1, ...LOOKS[to] }, mix = (x, y) => x + (y - x) * f, out = {};
+  for (const k in A) out[k] = Array.isArray(A[k]) ? A[k].map((x, n) => mix(x, B[k][n])) : mix(A[k], B[k]);
+  return { ...out, cover: .52 };                            // the same clouds all through the flight
+}
+function light() {
+  const now = hour.start + T, [lat, lon] = G.ref;
+  if (look === 'night') scene.setLook({ ...LOOKS.night, key: look });
+  else {
+    const s = sunAt(look === 'actual' ? now : look === 'day' ? noon(now, lat, lon) : falls(now, lat, lon, LOOKS[look].sunEl), lat, lon);
+    scene.setLook({ ...(look === 'actual' ? sky(s.el * 180 / Math.PI) : LOOKS[look]), sunAz: s.az, sunEl: s.el, key: look });
+  }
   for (const x of $('looks').children) x.setAttribute('aria-pressed', x.dataset.l === look);
 }
 function next() {                                           // the flight is over: go on to the next one of its kind
@@ -426,15 +443,15 @@ canvas.onpointerdown = (e) => { if (!ptr.size) moved = 0; ptr.set(e.pointerId, [
 canvas.onpointermove = (e) => {
   const o = ptr.get(e.pointerId); if (!o) return;
   const dx = e.clientX - o[0], dy = e.clientY - o[1]; o[0] = e.clientX; o[1] = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
-  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = clamp(zoom * pinch / d, .5, 8); pinch = d; }
-  else { yaw = wrap(yaw - dx * .006); lift = clamp(lift + dy * .004, -.28, 1.1); }
+  if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom = zoomed(zoom * pinch / d); pinch = d; }
+  else { yaw = wrap(yaw - dx * .006); lift = clamp(lift + dy * .005, -1.8, 1.17); }
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   ptr.delete(e.pointerId); pinch = 0; if (moved >= 8) return;
   let best = 34; picked = null;                             // a tap on another aircraft names it
   for (const o of traffic) { const s = scene.project(o.x, o.y, o.z), d = Math.hypot(s.x - e.offsetX, s.y - e.offsetY); if (s.visible && d < best) { best = d; picked = o.t; } }
 };
-canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = clamp(zoom * Math.exp(e.deltaY * .001), .5, 8); }, { passive: false });
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); zoom = zoomed(zoom * Math.exp(e.deltaY * .0014)); }, { passive: false });
 
 /* ---------- labels and the round map ---------- */
 const hit = (q, x, y, w, h) => x < q[0] + q[2] + 6 && x + w + 6 > q[0] && y < q[1] + q[3] + 4 && y + h + 4 > q[1];
@@ -484,22 +501,27 @@ function map(p, dt) {                                       // the way flown is 
 }
 
 /* ---------- each frame ---------- */
+const base = () => Math.max(26, (canvas.clientHeight > canvas.clientWidth ? 118 : 92) * (plane?.t.size || 1));      // the camera's distance at zoom 1
 function draw(dt) {
-  refresh();
+  refresh(); if (look === 'actual' && Math.abs(T - lit) > 5) { lit = T; light(); }
   const p = sampleTrack(shown.actual, T), k = plane.t.size; lastAt = p; traffic = others();
   if (camH === null) camH = p.heading; camH += wrap(p.heading - camH) * Math.min(1, dt * 2.2 * Math.max(1, speed / 4));
-  const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, R = Math.max(26, (tall ? 118 : 92) * k) * zoom, el = .33 + lift, f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * R / zoom * Math.max(0, 1 - Math.abs(lift));
-  const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; eye[1] = Math.max(eye[1], groundAt(G, eye[0], eye[2]) + 10, 10);
+  const tall = canvas.clientHeight > canvas.clientWidth, a = camH + yaw, full = base() * zoom,
+    room = Math.max(0, p.y - Math.max(0, groundAt(G, p.x, p.z)) - 2.5), el = Math.max(.33 + lift, -Math.asin(Math.min(1, room / base() * 2))),
+    R = el < 0 ? Math.min(full, Math.max(base() * .5, room / Math.sin(-el))) : full,      // from below, no farther than the ground
+    f = [Math.sin(a), -Math.cos(a)], ahead = Math.max(0, Math.cos(yaw)) * 1.3 * Math.min(R, base()) * Math.max(0, 1 - Math.abs(lift));
+  const eye = [p.x - f[0] * R * Math.cos(el), p.y + R * Math.sin(el), p.z - f[1] * R * Math.cos(el)]; 
+  const floor = Math.max(0, groundAt(G, eye[0], eye[2])); eye[1] = Math.max(eye[1], floor + clamp(2.5 + el * 25, 2.5, 10)); range = R;
   const q = sampleTrack(shown.actual, T + 1.5), r = sampleTrack(shown.actual, T - .5), fly = p.speed > 30 ? .5 : 0;
   const own = crew(plane.t, p, p.speed > 1, fly ? p.roll : 0, (q.roll - r.roll) * fly, (q.pitch - r.pitch) * fly, p.speed > 5 ? wrap(q.heading - r.heading) / 2 : 0);
-  scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, target: [p.x + f[0] * ahead, p.y + 5 * k * zoom, p.z + f[1] * ahead], traffic,
+  scene.render({ time: T, crew: own, clock, fov: tall ? 1.15 : .92, eye, range: R, clear: eye[1] - floor, target: [p.x + f[0] * ahead, p.y + 5 * k * R / base(), p.z + f[1] * ahead], traffic,
     boats: G.boats.filter((b) => Math.hypot(b.x - p.x, b.z - p.z) < 14000).map((b) => { const q = b.a + clock * b.v / b.r; return { x: b.x + Math.cos(q) * b.r, z: b.z + Math.sin(q) * b.r, heading: q + Math.PI, size: b.size }; }),
-    lights: LOOKS[look].lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
+    lights: scene.look.lights > .2 ? cars(eye) : [], cables: G.cables.filter((c) => Math.hypot(c.a[0] - eye[0], c.a[2] - eye[2]) < 12000) });
   labels(); map(p, dt);
   $('reset').hidden = yaw === HOME && !lift && zoom === 1; $('scrub').value = T; $('time').textContent = time12(T);
   $('now').textContent = `${feet(p.y)} ft, ${Math.round(p.speed * 1.944 / 5) * 5} kt`;
 }
-let last = 0, slow = 0, count = 0;
+let last = 0, slow = 0, count = 0, lit = 0;
 function frame(ms) {
   if (stopped) return;
   requestAnimationFrame(frame);

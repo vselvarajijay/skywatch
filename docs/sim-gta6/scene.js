@@ -112,7 +112,7 @@ const SKYF = HEAD + COMMON + `in vec2 v;out vec4 o;uniform mat4 uInv;uniform flo
 void main(){vec4 p=uInv*vec4(v*2.-1.,1,1);vec3 d=normalize(p.xyz/p.w-uCam);vec3 c=skyL(d,0.);
  float m=dot(d,uSun);c+=uSunCol*uDisc*smoothstep(.99985,.99991,m)*smoothstep(-.004,.004,d.y)*5.;o=vec4(c,1);}`;
 
-const WATERV = HEAD + COMMON + `out vec3 w;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;w=vec3(uCam.x+q.x*160000.,0,uCam.z+q.y*160000.);gl_Position=uVP*vec4(w,1);}`;
+const WATERV = HEAD + COMMON + `out vec3 w;void main(){vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;w=vec3(uCam.x+q.x*700000.,0,uCam.z+q.y*700000.);gl_Position=uVP*vec4(w,1);}`;
 const WATER = HEAD + COMMON + `in vec3 w;out vec4 o;uniform vec3 uDeep,uShal;uniform float uPix;
 void main(){vec3 V=uCam-w;float d=length(V);V/=d;float foot=d*uPix/sqrt(max(V.y,.02));
  vec2 g=vec2(0);float lost=0.,L=170.,am=.075;mat2 R=mat2(.8,.6,-.6,.8);vec2 p=w.xz;mat2 M=mat2(1);
@@ -270,7 +270,7 @@ void strip(vec4 P,float d){float kind=floor(a.w),turn=fract(a.w)*6.2831853;vec2 
  else if(kind==25.){on=ahead;q=W*.7;z=.7;}else if(kind==26.){on=ahead;z=1.25;}
  else if(kind>29.&&kind<35.){on=ahead*step(fract(uClock*2.+(kind-34.)*.09),.08);q=vec3(7.,7.,8.);z=2.4;}
  else if(kind>39.){vec3 v=uPilot-a.xyz;if(dot(v.xz,f)>-50.)v=e;on=ahead;z=1.7;q=degrees(atan(v.y,length(v.xz)))>3.5-.3333*(kind-40.)?W*1.3:R*1.2;}
- float size=2600./d*z;if(kind>22.&&kind<26.)on*=1.-smoothstep(5000.,9000.,d);
+ on*=1.-smoothstep(25000.,80000.,d);float size=2600./d*z;if(kind>22.&&kind<26.)on*=1.-smoothstep(5000.,9000.,d);
  gl_PointSize=clamp(size,1.5,10.*z)*uPxl;c=q*on*min(1.,.25+size*.5)*exp(-pow(d/uHaze,1.35))*(kind>29.?.75+.25*uLights:.3+.7*uLights);gl_Position=on<.01?vec4(2,2,2,1):P;}
 void main(){vec4 P=uVP*vec4(a.xyz,1);float d=max(P.w,1.);if(a.w>19.5){strip(P,d);return;}bool rw=a.w>9.5;float r=h21(a.xz),k=rw?1.:clamp((a.w>3.5?9000.:26000.)/d-.4*r-.25,0.,1.);
  float s=(rw?2600.:2100.)/d;gl_PointSize=clamp(s,1.6,rw?9.:12.)*uPxl;float dim=min(1.,.22+s*.5)*exp(-pow(d/uHaze,1.35));
@@ -361,10 +361,11 @@ export function createFlightScene(canvas, opts = {}) {
   /* sky bake */
   const SW = opts.skySize || 2048, SH = SW / 4, skyT = mkTex(SW, SH, gl.RGBA16F, gl.RGBA, gl.HALF_FLOAT, null, true, true), skyF = gl.createFramebuffer();
   gl.bindFramebuffer(gl.FRAMEBUFFER, skyF); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, skyT, 0);
-  let look, sun, dirty = true;
-  const setLook = l => { look = typeof l === 'string' ? LOOKS[l] : l; const c = Math.cos(look.sunEl); sun = [Math.sin(look.sunAz)*c, Math.sin(look.sunEl), -Math.cos(look.sunAz)*c]; dirty = true; };
+  let look, sun, baked = null, dirty = true;
+  const setLook = l => { look = typeof l === 'string' ? LOOKS[l] : l; const c = Math.cos(look.sunEl); sun = [Math.sin(look.sunAz)*c, Math.sin(look.sunEl), -Math.cos(look.sunAz)*c];
+    if (!baked || baked.key !== look.key || dot(sun, baked.sun) < .99997) dirty = true; };      // the sky is drawn again when the sun has moved by about its own width
   setLook(opts.look || 'golden');
-  const bake = () => { dirty = false; gl.bindFramebuffer(gl.FRAMEBUFFER, skyF); gl.viewport(0, 0, SW, SH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.bake.p); gl.bindVertexArray(empty);
+  const bake = () => { dirty = false; baked = { sun, key: look.key }; gl.bindFramebuffer(gl.FRAMEBUFFER, skyF); gl.viewport(0, 0, SW, SH); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.useProgram(P.bake.p); gl.bindVertexArray(empty);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null); set(P.bake, { ...look, uSun: sun }); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, skyT); gl.generateMipmap(gl.TEXTURE_2D); };
 
   /* render targets */
@@ -395,11 +396,11 @@ export function createFlightScene(canvas, opts = {}) {
     const cw = canvas.clientWidth, ch = canvas.clientHeight, fov = f.fov || .9, clock = f.clock ?? f.time;
     const plane = f.ownship || (flight.actual.length ? { ...sampleTrack(flight.actual, f.time), scale: flight.scale } : null), up = [0,1,0];
     if (plane && !f.ownship) { plane.ty = flight.ty; plane.crew = f.crew; if (f.crew) { plane.pitch += f.crew.nose - .035; if (f.crew.on) plane.roll = 0; } }
-    const z = norm([0,1,2].map(i => f.eye[i] - f.target[i])), x = norm(cross(up, z)), y = cross(z, x), n = 8, fr = 200000, t = 1 / Math.tan(fov / 2);
+    const z = norm([0,1,2].map(i => f.eye[i] - f.target[i])), x = norm(cross(up, z)), y = cross(z, x), range = f.range || 0, clear = f.clear ?? 10, n = clear < 40 ? Math.min(8, clear * .8) : Math.max(8, Math.min(range * .02, clear * .2)), fr = Math.max(200000, range * 3), t = 1 / Math.tan(fov / 2);
     const V = F([x[0],y[0],z[0],0, x[1],y[1],z[1],0, x[2],y[2],z[2],0, -dot(x,f.eye),-dot(y,f.eye),-dot(z,f.eye),1]);
     const Pj = F([t*ch/cw,0,0,0, 0,t,0,0, 0,0,(fr+n)/(n-fr),-1, 0,0,2*fr*n/(n-fr),0]); VP = mul(Pj, V);
     const a = cw / ch / t, b = 1 / t, inv = F([x[0]*a,x[1]*a,x[2]*a,0, y[0]*b,y[1]*b,y[2]*b,0, 0,0,0,0, f.eye[0]-z[0],f.eye[1]-z[1],f.eye[2]-z[2],1]);
-    const com = { uVP: VP, uCam: f.eye, uSun: sun, uSunCol: look.sun, uAmb: look.ambient, uHaze: look.haze * (1.15 + Math.max(0, f.eye[1]) / 5000), uLights: look.lights, uClock: clock, uTerBox: place ? place.midBox : [0,0,1,1], uFarBox: place ? place.farBox : [0,0,1,1], uNearBox: place ? place.nearBox : [0,0,1,1], uSharp: [0,1].map(i => close[i]?.photo ? 1 : 0), uStreet: [0,1].map(i => close[i]?.glow ? 1 : 0), uPix: 2/t/H, uRes: [W, H] };
+    const com = { uVP: VP, uCam: f.eye, uSun: sun, uSunCol: look.sun, uAmb: look.ambient, uHaze: Math.max(look.haze * (1.15 + Math.max(0, f.eye[1]) / 5000), range * 2.5), uLights: look.lights, uClock: clock, uTerBox: place ? place.midBox : [0,0,1,1], uFarBox: place ? place.farBox : [0,0,1,1], uNearBox: place ? place.nearBox : [0,0,1,1], uSharp: [0,1].map(i => close[i]?.photo ? 1 : 0), uStreet: [0,1].map(i => close[i]?.glow ? 1 : 0), uPix: 2/t/H, uRes: [W, H] };
     const bp = new Float32Array(16), bd = new Float32Array(12), glare = (.12 + .88 * look.lights) / look.exposure; let nb = 0;      // the followed aircraft's landing lights, then its neighbors'
     for (const o of [plane, ...(f.traffic || [])]) { if (nb > 3) break; const k = o?.crew; if (!k || !(k.land || k.taxi) || Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]) > 9000) continue; const c = craft(o.ty), m = pose(o), tilt = k.on ? .05 : .1, dir = norm([0,1,2].map(i => -m[8+i] - m[4+i] * tilt));
       for (const [q, power] of k.land ? c.land.map(e => [e, 1.7 * glare]) : [[c.taxi || c.land[0], 0.8 * glare]]) if (nb < 4) { bp.set([...at(m, ...q), power], nb*4); bd.set(dir, nb*3); nb++; } }
@@ -415,7 +416,8 @@ export function createFlightScene(canvas, opts = {}) {
     if (place) {
       use(P.ter, { uDay: look.ground || 1 }); const near = [...place.runways].sort((p, q) => Math.hypot((p[0]+p[2])/2-f.eye[0], (p[1]+p[3])/2-f.eye[2]) - Math.hypot((q[0]+q[2])/2-f.eye[0], (q[1]+q[3])/2-f.eye[2])).slice(0, 8);
       gl.uniform1f(P.ter.u.uRwN, near.length); if (near.length) gl.uniform4fv(P.ter.u['uRw[0]'], F(near.flat())); gl.bindVertexArray(terV.a); let hole = [1,1,0,0];
-      for (let c = 20; c < 3000; c *= 2) { const ox = (Math.round(f.eye[0]/c/2) - RN/4)*c*2, oz = (Math.round(f.eye[2]/c/2) - RN/4)*c*2;
+      for (let c = 20; c < (range > 30000 ? 6000 : 3000); c *= 2) { if (c * 200 < clear) continue;      // from high up, the finest ground can't be seen
+        const ox = (Math.round(f.eye[0]/c/2) - RN/4)*c*2, oz = (Math.round(f.eye[2]/c/2) - RN/4)*c*2;
         set(P.ter, { uRing: [ox, oz, c], uHole: hole }); gl.drawElements(gl.TRIANGLES, terV.n, gl.UNSIGNED_INT, 0); hole = [ox+.5, oz+.5, ox+RN*c-.5, oz+RN*c-.5]; }
     }
     use(P.bld);
@@ -440,10 +442,11 @@ export function createFlightScene(canvas, opts = {}) {
     // the lamps themselves: seen only from inside their beam, about 20 degrees either side of the nose, small and fading with distance
     const front = (o, m, c) => { const a = o.crew; if (!a) return; const e = [f.eye[0]-o.x, f.eye[1]-o.y, f.eye[2]-o.z], far = Math.hypot(...e), s = -(e[0]*m[8] + e[1]*m[9] + e[2]*m[10]) / far / Math.hypot(m[8], m[9], m[10]), b = Math.min(1, Math.max(0, (s - .94) / .055)), g = b * b * (3 - 2*b) / (1 + (far/2500) ** 2) / look.exposure; if (g < .03) return;
       const size = 2 + 5 * Math.min(1, 200 / far); if (a.land) for (const q of c.land) light(at(m, ...q), [2.4*g, 2.3*g, 2.1*g], size); if (a.taxi && c.taxi) light(at(m, ...c.taxi), [1.5*g, 1.45*g, 1.3*g], size * .7); };
-    traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > 45000) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s);
+    traffic.forEach((o, i) => { if (Math.hypot(o.x-f.eye[0], o.z-f.eye[2]) > Math.max(45000, range * 2.5)) return; const d = Math.hypot(o.x-f.eye[0], o.y-f.eye[1], o.z-f.eye[2]), s = Math.max(o.scale || 1, d * 2 / t / ch * (opts.trafficPx || 15) / 36), m = pose(o, s);
       const c = body(o, m), dim = .3 + .7 / (1 + (d/4000) ** 2); strobe(m, c, .55 * dim, i + 1, dim); front(o, m, c); S.push(o.x, o.y + s * 13 + 8, o.z, (2.6 + 1.9 / (1 + (d/6000) ** 2)) * px, 1.1, 1.25, 1.35, 3); });
-    if (plane) { const m = pose(plane), c = body({ ...flight, crew: plane.crew }, m), [tx, ty, tz] = c.tip; strobe(m, c, 1, 0); front(plane, m, c); if (c.lamp) for (const q of [-1, 1]) light(at(m,q*c.lamp[0],c.lamp[1],c.lamp[2]), [1.5*logo,1.4*logo,1.2*logo], 4); light(at(m,...c.top), [2.5,2.2,2], 5);
-      if (flight.actual.length && !f.ownship && c.kind !== 'C') for (const sx of [-tx, tx]) { let q = at(m, sx, ty, tz); for (let i = 1; i < 9; i++) { const r = at(pose(sampleTrack(flight.actual, f.time - i*.09), flight.scale || 1), sx, ty, tz); if (f.time - i*.09 < flight.actual[0].t) break; L.push(...q, ...r, 1,1,1,.3, 1.2*px, 0, 1-(i-1)/8, 1-i/8); q = r; } } }
+    if (plane) { const own = plane.scale || 1, s = Math.max(own, Math.hypot(plane.x-f.eye[0], plane.y-f.eye[1], plane.z-f.eye[2]) * 2 / t / ch * 26 / 36);      // never smaller than 26 pixels
+      const m = pose({ ...plane, y: plane.y + (s - own) * 4 }, s), c = body({ ...flight, crew: plane.crew }, m), [tx, ty, tz] = c.tip; strobe(m, c, 1, 0); front(plane, m, c); if (c.lamp) for (const q of [-1, 1]) light(at(m,q*c.lamp[0],c.lamp[1],c.lamp[2]), [1.5*logo,1.4*logo,1.2*logo], 4); light(at(m,...c.top), [2.5,2.2,2], 5);
+      if (flight.actual.length && !f.ownship && s === own && c.kind !== 'C') for (const sx of [-tx, tx]) { let q = at(m, sx, ty, tz); for (let i = 1; i < 9; i++) { const r = at(pose(sampleTrack(flight.actual, f.time - i*.09), flight.scale || 1), sx, ty, tz); if (f.time - i*.09 < flight.actual[0].t) break; L.push(...q, ...r, 1,1,1,.3, 1.2*px, 0, 1-(i-1)/8, 1-i/8); q = r; } } }
 
     gl.enable(gl.BLEND); gl.depthMask(false);
     if (nRib) { use(P.rib, { uT: f.time, uRib: [1.05, 1.1, 1.2], uBright: look.ribbon || 1 / look.exposure }); gl.bindVertexArray(rib.a); gl.drawArrays(gl.TRIANGLE_STRIP, 0, nRib); }
