@@ -22,6 +22,14 @@
 </header>
 <button id="map" aria-label="Map: switch between the whole forecast and the area nearby"><canvas></canvas></button>
 <button id="reset" hidden>Reset view</button>
+<section id="stats" aria-labelledby="stats-name" hidden>
+  <button id="stats-open" aria-expanded="true" aria-controls="stats-body"><span id="stats-name">Prediction error</span><small>nautical miles</small><svg width="12" height="8" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M1 1l5 5 5-5"/></svg></button>
+  <div id="stats-body">
+    <div id="scope" role="group" aria-label="Which predictions"><button data-s="all" aria-pressed="true">All flights</button><button data-s="one" aria-pressed="false">This flight</button></div>
+    <table></table>
+    <p></p>
+  </div>
+</section>
 <div id="bar">
   <button id="play" aria-label="Pause"></button><span id="time"></span>
   <div id="track"><input id="scrub" type="range" step="1" aria-label="Time in the flight"></div>
