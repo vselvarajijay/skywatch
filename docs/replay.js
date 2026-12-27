@@ -156,7 +156,7 @@ function drawBase() {
   }
   ctx.setLineDash([]);
   // runways
-  ctx.strokeStyle = colors.ink; ctx.globalAlpha = 0.75; ctx.lineCap = 'round';
+  ctx.strokeStyle = colors.soft; ctx.globalAlpha = 0.6; ctx.lineCap = 'round';
   ctx.lineWidth = Math.max(2, 0.06 * km2px());
   for (const r of D.runways) { ctx.beginPath(); ctx.moveTo(sx(r[0] / 100), sy(r[1] / 100)); ctx.lineTo(sx(r[2] / 100), sy(r[3] / 100)); ctx.stroke(); }
   ctx.globalAlpha = 1; ctx.lineCap = 'butt';
@@ -191,7 +191,9 @@ function draw() {
     for (let s = T - (i === sel ? 900 : TRAIL_S); s <= T; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); }
     const q = at(tr, T); if (q) pts.push(q);
     if (pts.length < 2 || q?.[3]) continue;
-    ctx.globalAlpha = 0.45 * dim(i); line(pts); ctx.stroke();
+    const own = i === focus;                                // the path already flown: dashed and brighter in focus
+    ctx.globalAlpha = own ? 0.8 : 0.45 * dim(i); ctx.lineWidth = own ? 1.8 : 1.2; ctx.setLineDash(own ? [5, 4] : []);
+    line(pts); ctx.stroke(); ctx.setLineDash([]);
   }
 
   // where each aircraft really goes from now to the chosen horizon
@@ -199,8 +201,8 @@ function draw() {
     const tr = hour.tracks[f.i], pts = [];
     for (let s = T; s <= c + LEAD[hz]; s += tr.step) { const q = at(tr, s); if (q) pts.push(q); else if (pts.length) break; }
     const q = at(tr, c + LEAD[hz]); if (q && pts.length) pts.push(q);
-    ctx.globalAlpha = 0.55 * dim(f.i); ctx.strokeStyle = colors.ink; ctx.lineWidth = 1; ctx.setLineDash([1.5, 3]);
-    line(pts); ctx.stroke(); ctx.setLineDash([]);
+    ctx.globalAlpha = f.i === focus ? 1 : 0.7 * dim(f.i); ctx.strokeStyle = colors.ink; ctx.lineWidth = f.i === focus ? 3 : 1.5;
+    ctx.lineJoin = 'round'; line(pts); ctx.stroke();
   }
 
   // the forecast that has just come due: right or wrong, with a line to where the aircraft was at that time
