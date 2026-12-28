@@ -163,10 +163,18 @@ type and airport.
 
 Python 3.10 or later. It runs on a laptop CPU.
 
+The weights are free but gated. Sign in to Hugging Face, accept the terms on the
+[model page](https://huggingface.co/vselvarajijay/Airspace-JEPA) (this shares your username and email with the author),
+and create a [read token](https://huggingface.co/settings/tokens). The test data needs no account.
+
 ```bash
 git clone https://github.com/vselvarajijay/skywatch
 cd skywatch
 pip install -e ".[plot]"
+hf auth login      # once; paste the read token
+```
+
+```bash
 python examples/quickstart.py      # downloads the weights (189 MB) and one day of Seattle traffic (35 MB)
 ```
 
