@@ -16,14 +16,19 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: ~/.cache/huggingface
-          key: hf-${{ hashFiles('skywatch/hub.py') }}
+          key: hf-gated-${{ hashFiles('skywatch/hub.py') }}
       - name: Install (CPU torch)
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
           pip install -e ".[dev,plot]"
+      # The weights are gated: HF_TOKEN is a read-only token. Pull requests from forks do not get it and use the cache.
       - name: Tests
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: pytest -q
       - name: Examples
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           python examples/quickstart.py --device cpu
           python examples/evaluate.py --days 2026-12-01 --device cpu --workers 0
